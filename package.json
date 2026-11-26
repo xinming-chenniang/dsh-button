@@ -31,6 +31,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "check": "npm test",
     "test": "node --test test/client.test.mjs test/buttons.test.mjs test/tools.test.mjs"
   },
   "peerDependencies": {

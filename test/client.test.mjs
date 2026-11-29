@@ -2364,8 +2364,13 @@ test('设置面板「预设按钮」：四个示例列出来，点添加进列�
     const mounted = mountDock(ctx)
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
     assert.ok(findByClass(mounted.tree, 'dsh-preset-section'), '设置面板里有「预设按钮」板块')
+    // 2026-11-30：四个示例收进一条下拉（不再各占一行）；第一项是「＋ 从示例添加」占位
+    const presetSelect = findByClass(mounted.tree, 'dsh-preset-select')
+    assert.ok(presetSelect, '预设板块是一条下拉')
+    const optionText = (presetSelect.children ?? []).map((option) => option.children[0])
+    assert.ok(String(optionText[0]).includes('从示例添加'), '第一项是「从示例添加」占位')
     assert.deepEqual(
-      findAllByClass(mounted.tree, 'dsh-preset-label').map((node) => node.children[0]),
+      optionText.slice(1).map((text) => String(text).split(' — ')[0]),
       ['继续', '澄清', '选项按钮', '解释'],
     )
     // 2026-11-30 用户定：预设板块放在左/右两个分区**之后**（自己的列表在上面，示例在下面）
@@ -2391,13 +2396,13 @@ test('设置面板「预设按钮」：四个示例列出来，点添加进列�
       '预设板块在左/右分区下面',
     )
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 0, '列表本来是空的')
-    findAllByClass(mounted.tree, 'dsh-preset-add')[3].props.onClick() // 添加「解释」
+    findByClass(mounted.tree, 'dsh-preset-select').props.onChange({ target: { value: 'explain' } }) // 添加「解释」
     await tick()
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「解释」进了列表')
-    const buttons = findAllByClass(mounted.tree, 'dsh-preset-add')
-    assert.equal(buttons[3].props.disabled, true, '已添加过就不能再点')
-    assert.equal(buttons[3].children[0], '已添加')
-    assert.equal(buttons[0].props.disabled, false, '别的预设还能加')
+    const options = findByClass(mounted.tree, 'dsh-preset-select').children ?? []
+    assert.equal(options[4].props.disabled, true, '已添加过就不能再选')
+    assert.ok(String(options[4].children[0]).includes('已添加'))
+    assert.equal(options[1].props.disabled, false, '别的预设还能加')
   } finally {
     globalThis.fetch = prevFetch
     if (prevStorage === undefined) delete globalThis.localStorage

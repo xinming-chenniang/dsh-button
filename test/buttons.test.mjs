@@ -101,18 +101,21 @@ test('validateConfig：接受数组与 {buttons}，去掉首尾空白，hidden �
     buttons: [{ label: '收尾', text: '收尾', mode: 'send', source: 'static', style: 'secondary', side: 'right' }],
     hidden: [],
     presets: DEFAULT_PRESETS,
+    proposals: {},
   })
   assert.deepEqual(validateConfig({ buttons: [{ label: '知识库', text: '用 knowledge-base 查一下' }] }), {
     ok: true,
     buttons: [{ label: '知识库', text: '用 knowledge-base 查一下', mode: 'send', source: 'static', style: 'secondary', side: 'right' }],
     hidden: [],
     presets: DEFAULT_PRESETS,
+    proposals: {},
   })
   assert.deepEqual(validateConfig({ buttons: [], hidden: ['continue', 'resend'] }), {
     ok: true,
     buttons: [],
     hidden: ['continue', 'resend'],
     presets: DEFAULT_PRESETS,
+    proposals: {},
   })
   // 1.2.x 写的配置没有 mode 字段 = 直接发送（向后兼容）；没有 style 也按 mode 派生
   assert.deepEqual(validateConfig([{ label: '旧', text: '旧' }]).buttons, [{ label: '旧', text: '旧', mode: 'send', source: 'static', style: 'secondary', side: 'right' }])
@@ -156,6 +159,7 @@ test('validateConfig：拒绝超限、空字段与换行标签；允许 "=" 与�
     buttons: [{ label: 'a=b', text: '第一行\n第二行', mode: 'send', source: 'static', style: 'secondary', side: 'right' }],
     hidden: [],
     presets: DEFAULT_PRESETS,
+    proposals: {},
   })
 })
 
@@ -626,6 +630,27 @@ test('默认按钮：「改写」是给所有人的日常按钮（选中文字 +
   assert.equal(back.kind, 'menu')
 })
 
+test('propose：把改写请求按会话写进 proposals（不动按钮；界面保存不丢它）', async () => {
+  await withConfigFile(({ file }) => {
+    saveConfig([{ label: '预判', text: '先别执行', mode: 'send' }], [], DEFAULT_PRESETS, file)
+    const r1 = runButtonsAction({ action: 'propose', text: '做一份 {{形式|逐日行程|预算表}} 的日本计划', session: 's1' }, { file })
+    assert.equal(r1.ok, true)
+    assert.match(r1.proposals.s1.text, /逐日行程/)
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    assert.equal(saved.proposals.s1.text.includes('逐日行程'), true)
+    assert.deepEqual(saved.buttons.map((item) => item.label), ['预判'], '按钮表不动')
+    runButtonsAction({ action: 'propose', text: '另一个 {{方案|A|B}}', session: 's2' }, { file })
+    const r2 = runButtonsAction({ action: 'list' }, { file })
+    assert.deepEqual(Object.keys(r2.proposals).sort(), ['s1', 's2'])
+    assert.equal(runButtonsAction({ action: 'propose', text: '', session: 's1' }, { file }).ok, false, '缺 text 报错')
+    assert.equal(runButtonsAction({ action: 'propose', text: 'x' }, { file }).ok, false, '缺会话报错')
+    // 界面保存按钮（不带 proposals）不会把提案清掉
+    saveConfig([{ label: '预判', text: '先别执行', mode: 'send' }], [], DEFAULT_PRESETS, file)
+    const r3 = runButtonsAction({ action: 'list' }, { file })
+    assert.equal(r3.proposals.s1 !== undefined, true, '保存按钮不丢提案')
+  })
+})
+
 test('saveConfig / loadConfig：source 往返（动态来源与模板原样读回）', async () => {
   await withConfigFile(async ({ file }) => {
     saveConfig([
@@ -744,7 +769,7 @@ test('工具：apply 注册 dsh_button，execute 直通 runButtonsAction', async
     assert.equal(registered.length, 1, '应当注册一个工具')
     const tool = registered[0]
     assert.equal(tool.name, 'dsh_button')
-    assert.equal(tool.parameters.properties.action.enum.join(','), 'list,add,remove,set_options,save')
+    assert.equal(tool.parameters.properties.action.enum.join(','), 'list,add,remove,set_options,propose,save')
     assert.equal(tool.parameters.properties.button.required.join(','), 'label,text')
 
     const value = await tool.execute({ action: 'list' })

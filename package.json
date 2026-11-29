@@ -10,7 +10,8 @@
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
     "./tools": "./lib/tools.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "publishConfig": {
     "access": "public"
@@ -51,7 +52,9 @@
     "assets/hero-light.png",
     "assets/settings-panel.png",
     "assets/skin-official-light.png",
-    "assets/skin-official-dark.png"
+    "assets/skin-official-dark.png",
+    "locale",
+    "./assets/icon-180.png"
   ],
   "keywords": [
     "dsh",
@@ -75,10 +78,6 @@
   "homepage": "https://github.com/xinming-chenniang/dsh-button#readme",
   "bugs": {
     "url": "https://github.com/xinming-chenniang/dsh-button/issues"
-  }
+  },
+  "icon": "./assets/icon-180.png"
 }
-
-
-
-
-

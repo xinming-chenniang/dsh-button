@@ -82,6 +82,15 @@
 - 宿主半部（`lib/tools.js` / `lib/index.js` / `lib/buttons.js`）改了 → **重启 DSH 生效**；只改客户端的那部分热载即可。
 - 真机没逐条点过：`propose` 面板、候选芯片、预设板块新位置这三条留给重启后各点一次。
 
+### 已发 2026-11-30
+
+- npm `latest` = **1.5.0**（`npm stage publish` → 因瘦身重做：`npm stage reject` 旧 stage `41acd5e5-…` → 重新 stage `6cfb74ba-…` → approve），
+  `dist.shasum` = `b1392e52e17b87cb699e7ebd415fddf4f4960d00`（= 本地 `npm pack`）；
+  tag `v1.5.0` + GitHub Release 资产 `dsh-button-1.5.0.tgz`（320,500 B，URL HEAD 200）。
+  市场条目更新 PR **#19900 已提**（钉 v1.5.0）。
+- 发布中途用户提出「设置界面还是很臃肿」→ 暂停发布做完瘦身，**tag 重指到 `27271a6`**（force push）后再次发布；
+  教训：**stage 一旦建立，该版本号就被占住**，改内容必须先 `npm stage reject`，不能重新 `stage publish` 同版本（报 409 `Cannot stage previously published version`）。
+
 
 ## 1.4.1 — 2026-11-24：宿主路由补上 DSH 访问检查（安全修复）
 

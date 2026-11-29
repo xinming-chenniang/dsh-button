@@ -2324,10 +2324,10 @@ test('clampEditorPos：把面板夹回视口，四周至少留 margin', async ()
   assert.deepEqual(clampEditorPos({ left: 0, top: 0 }, { width: 2000, height: 2000 }, viewport), { left: 8, top: 8 })
 })
 
-test('预设按钮模板：四个能力示例（继续/澄清/参数芯片/引用），继续跟默认按钮一字不差', async () => {
+test('预设按钮模板：五个能力示例（继续/澄清/参数芯片/引用上条/解释选区），继续跟默认按钮一字不差', async () => {
   const plugin = await loadPlugin()
   const { PRESET_TEMPLATES } = plugin.__internals
-  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续', '澄清', '参数芯片', '引用上条'])
+  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续', '澄清', '参数芯片', '引用上条', '解释选区'])
   const cont = PRESET_TEMPLATES[0]
   const def = DEFAULT_BUTTONS.find((item) => item.label === '继续')
   assert.ok(def, '默认按钮里有「继续」')
@@ -2339,9 +2339,12 @@ test('预设按钮模板：四个能力示例（继续/澄清/参数芯片/引�
   assert.match(chips.button.text, /\{\{[^}|]+\|[^}]+}}/, '参数芯片示例带候选')
   const quote = PRESET_TEMPLATES[3]
   assert.match(quote.button.text, /\{\{引用AI回答\}\}/, '引用示例用引用变量（读上一条 AI 回答）')
+  const explain = PRESET_TEMPLATES[4]
+  assert.equal(explain.button.source, 'selection', '解释示例读选区')
+  assert.equal(explain.button.mode, 'insert', '解释示例是填入')
 })
 
-test('设置面板「预设按钮」：四个示例列出来，点添加进列表、之后显示已添加', async () => {
+test('设置面板「预设按钮」：五个示例列出来，点添加进列表、之后显示已添加', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx()
   const prevFetch = globalThis.fetch
@@ -2365,15 +2368,15 @@ test('设置面板「预设按钮」：四个示例列出来，点添加进列�
     assert.ok(findByClass(mounted.tree, 'dsh-preset-section'), '设置面板里有「预设按钮」板块')
     assert.deepEqual(
       findAllByClass(mounted.tree, 'dsh-preset-label').map((node) => node.children[0]),
-      ['继续', '澄清', '参数芯片', '引用上条'],
+      ['继续', '澄清', '参数芯片', '引用上条', '解释选区'],
     )
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 0, '列表本来是空的')
-    findAllByClass(mounted.tree, 'dsh-preset-add')[2].props.onClick() // 添加「参数芯片」
+    findAllByClass(mounted.tree, 'dsh-preset-add')[4].props.onClick() // 添加「解释选区」
     await tick()
-    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「参数芯片」进了列表')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「解释选区」进了列表')
     const buttons = findAllByClass(mounted.tree, 'dsh-preset-add')
-    assert.equal(buttons[2].props.disabled, true, '已添加过就不能再点')
-    assert.equal(buttons[2].children[0], '已添加')
+    assert.equal(buttons[4].props.disabled, true, '已添加过就不能再点')
+    assert.equal(buttons[4].children[0], '已添加')
     assert.equal(buttons[0].props.disabled, false, '别的预设还能加')
   } finally {
     globalThis.fetch = prevFetch

@@ -2339,7 +2339,7 @@ test('预设按钮模板：四个能力示例（继续/澄清/选项按钮/解�
   assert.match(chips.button.text, /\{\{[^}|]+\|[^}]+}}/, '选项按钮示例带候选')
   const explain = PRESET_TEMPLATES[3]
   assert.equal(explain.button.source, 'selection', '解释示例读选区')
-  assert.equal(explain.button.mode, 'insert', '解释示例是填入')
+  assert.equal(explain.button.mode, 'send', '解释示例是直接发送')
 })
 
 test('设置面板「预设按钮」：四个示例列出来，点添加进列表、之后显示已添加', async () => {

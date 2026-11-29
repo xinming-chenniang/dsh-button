@@ -2368,6 +2368,28 @@ test('设置面板「预设按钮」：四个示例列出来，点添加进列�
       findAllByClass(mounted.tree, 'dsh-preset-label').map((node) => node.children[0]),
       ['继续', '澄清', '选项按钮', '解释'],
     )
+    // 2026-11-30 用户定：预设板块放在左/右两个分区**之后**（自己的列表在上面，示例在下面）
+    const sectionLeft = findByClass(mounted.tree, 'dsh-section-left')
+    const sectionRight = findByClass(mounted.tree, 'dsh-section-right')
+    const presetSection = findByClass(mounted.tree, 'dsh-preset-section')
+    const bodyOf = (target) => {
+      const walk = (node) => {
+        if (node === null || typeof node !== 'object') return null
+        if ((node.children ?? []).includes(target)) return node
+        for (const child of node.children ?? []) {
+          const hit = walk(child)
+          if (hit) return hit
+        }
+        return null
+      }
+      return walk(mounted.tree)
+    }
+    const body = bodyOf(sectionLeft)
+    assert.ok(body && body === bodyOf(sectionRight) && body === bodyOf(presetSection), '三块在同一个滚动区里')
+    assert.ok(
+      body.children.indexOf(presetSection) > body.children.indexOf(sectionRight),
+      '预设板块在左/右分区下面',
+    )
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 0, '列表本来是空的')
     findAllByClass(mounted.tree, 'dsh-preset-add')[3].props.onClick() // 添加「解释」
     await tick()

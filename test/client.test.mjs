@@ -975,7 +975,9 @@ test('编辑器：「＋ 新按钮」在每区行列表下方（标题行不再�
       const section = findByClass(mounted.tree, `dsh-section-${side}`)
       const add = findByClass(section, `dsh-custom-add-${side}`)
       assert.ok(add, `${side} 区要有「＋ 新按钮」`)
-      assert.equal(section.children[section.children.length - 1], add, '「＋ 新按钮」必须是分区最后一个节点（在行列表下方）')
+      const addRow = section.children[section.children.length - 1]
+      assert.ok(String(addRow.props.className).includes(`dsh-add-row-${side}`), '添加行必须是分区最后一个节点（在行列表下方）')
+      assert.ok((addRow.children ?? []).includes(add), '添加按钮在那一行里')
       const header = section.children[0]
       assert.equal(findByClass(header, `dsh-custom-add-${side}`), null, '标题行里不能再有添加按钮')
       assert.equal(add.props.style.width, 'auto', '左对齐文字按钮，不占满整行（整宽虚线框是企业表单套路）')
@@ -2342,7 +2344,7 @@ test('预设按钮模板：四个能力示例（继续/澄清/选项按钮/解�
   assert.equal(explain.button.mode, 'send', '解释示例是直接发送')
 })
 
-test('设置面板「预设按钮」：四个示例列出来，点添加进列表、之后显示已添加', async () => {
+test('示例摆法：空态四颗胶囊（B），有按钮后收进「＋ 新按钮」旁的下拉（C）', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx()
   const prevFetch = globalThis.fetch
@@ -2363,46 +2365,33 @@ test('设置面板「预设按钮」：四个示例列出来，点添加进列�
     await new Promise((resolve) => setTimeout(resolve, 0))
     const mounted = mountDock(ctx)
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
-    assert.ok(findByClass(mounted.tree, 'dsh-preset-section'), '设置面板里有「预设按钮」板块')
-    // 2026-11-30：四个示例收进一条下拉（不再各占一行）；第一项是「＋ 从示例添加」占位
-    const presetSelect = findByClass(mounted.tree, 'dsh-preset-select')
-    assert.ok(presetSelect, '预设板块是一条下拉')
-    const optionText = (presetSelect.children ?? []).map((option) => option.children[0])
+    // 空列表：示例在「从示例开始」块里直接摆出来（B）
+    assert.ok(findByClass(mounted.tree, 'dsh-empty-presets'), '空列表时有引导块')
+    assert.deepEqual(
+      findAllByClass(mounted.tree, 'dsh-empty-preset').map((button) => button.children[0]),
+      ['继续', '澄清', '选项按钮', '解释'],
+    )
+    assert.equal(findByClass(mounted.tree, 'dsh-preset-select'), null, '空态不再重复摆一条下拉')
+    findAllByClass(mounted.tree, 'dsh-empty-preset')[3].props.onClick() // 添加「解释」
+    await tick()
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「解释」进了列表')
+    assert.equal(findByClass(mounted.tree, 'dsh-empty-presets'), null, '有按钮后引导块收起')
+
+    // 有按钮后：示例收进每区「＋ 新按钮」旁的下拉（C），不再占独立板块
+    assert.equal(findByClass(mounted.tree, 'dsh-preset-section'), null, '没有独立的预设板块')
+    const leftSelect = findByClass(findByClass(mounted.tree, 'dsh-section-left'), 'dsh-preset-select')
+    assert.ok(leftSelect, '「＋ 新按钮」旁边有示例下拉')
+    const optionText = (leftSelect.children ?? []).map((option) => option.children[0])
     assert.ok(String(optionText[0]).includes('从示例添加'), '第一项是「从示例添加」占位')
     assert.deepEqual(
       optionText.slice(1).map((text) => String(text).split(' — ')[0]),
       ['继续', '澄清', '选项按钮', '解释'],
     )
-    // 2026-11-30 用户定：预设板块放在左/右两个分区**之后**（自己的列表在上面，示例在下面）
-    const sectionLeft = findByClass(mounted.tree, 'dsh-section-left')
-    const sectionRight = findByClass(mounted.tree, 'dsh-section-right')
-    const presetSection = findByClass(mounted.tree, 'dsh-preset-section')
-    const bodyOf = (target) => {
-      const walk = (node) => {
-        if (node === null || typeof node !== 'object') return null
-        if ((node.children ?? []).includes(target)) return node
-        for (const child of node.children ?? []) {
-          const hit = walk(child)
-          if (hit) return hit
-        }
-        return null
-      }
-      return walk(mounted.tree)
-    }
-    const body = bodyOf(sectionLeft)
-    assert.ok(body && body === bodyOf(sectionRight) && body === bodyOf(presetSection), '三块在同一个滚动区里')
-    assert.ok(
-      body.children.indexOf(presetSection) > body.children.indexOf(sectionRight),
-      '预设板块在左/右分区下面',
-    )
-    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 0, '列表本来是空的')
-    findByClass(mounted.tree, 'dsh-preset-select').props.onChange({ target: { value: 'explain' } }) // 添加「解释」
-    await tick()
-    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「解释」进了列表')
-    const options = findByClass(mounted.tree, 'dsh-preset-select').children ?? []
-    assert.equal(options[4].props.disabled, true, '已添加过就不能再选')
-    assert.ok(String(options[4].children[0]).includes('已添加'))
-    assert.equal(options[1].props.disabled, false, '别的预设还能加')
+    const addedOption = (leftSelect.children ?? []).find((option) => String(option.children[0]).startsWith('解释'))
+    assert.equal(addedOption.props.disabled, true, '已添加过就不能再选')
+    assert.ok(String(addedOption.children[0]).includes('已添加'))
+    const continueOption = (leftSelect.children ?? []).find((option) => String(option.children[0]).startsWith('继续'))
+    assert.equal(continueOption.props.disabled, false, '别的预设还能加')
   } finally {
     globalThis.fetch = prevFetch
     if (prevStorage === undefined) delete globalThis.localStorage

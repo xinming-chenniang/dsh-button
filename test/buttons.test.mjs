@@ -255,7 +255,7 @@ test('loadConfig：文件不存在 → 自带默认按钮；坏 JSON → 明确�
     assert.equal(fresh.ok, true)
     assert.equal(fresh.exists, false)
     assert.equal(fresh.buttons.length, DEFAULT_BUTTONS.length)
-    assert.deepEqual(fresh.buttons.map((b) => b.label), ['重发', '继续', '澄清', '讨论', '总结', '解释选中区域'])
+    assert.deepEqual(fresh.buttons.map((b) => b.label), ['重发', '继续', '讨论', '总结', '解释'])
     writeFileSync(file, '{ not json', 'utf8')
     const bad = loadConfig(file)
     assert.equal(bad.ok, false)
@@ -617,19 +617,14 @@ test('默认按钮：首次安装的「继续」是菜单（点击发继续，�
   assert.equal(back.text, '')
 })
 
-test('默认按钮：「澄清」是给所有人的日常按钮（草稿来源，发送前把请求改写成参数芯片）', () => {
-  const demo = DEFAULT_BUTTONS.find((item) => item.label === '澄清')
-  assert.ok(demo, '默认里有「澄清」')
-  assert.equal(demo.mode, 'send')
-  assert.equal(demo.source, 'draft', '读输入框里的草稿')
-  assert.match(demo.text, /\{\{value\}\}/, '模板里用 {{value}} 包住草稿')
-  assert.match(demo.text, /propose/, '让 agent 用 dsh_button 的 propose 写回')
-  // 存进去再读回来原样（草稿来源 + 模板）
+test('默认按钮：不含「澄清」（它只在预设示例里）；「解释」直接发送', () => {
+  assert.equal(DEFAULT_BUTTONS.some((item) => item.label === '澄清'), false, '默认不放澄清')
+  const explain = DEFAULT_BUTTONS.find((item) => item.label === '解释')
+  assert.ok(explain, '默认里有「解释」')
+  assert.equal(explain.mode, 'send')
+  assert.equal(explain.source, 'selection')
   const round = validateConfig(DEFAULT_BUTTONS)
   assert.equal(round.ok, true)
-  const back = round.buttons.find((item) => item.label === '澄清')
-  assert.equal(back.source, 'draft')
-  assert.match(back.text, /\{\{value\}\}/)
 })
 
 test('set_options：继续被删 → 明确停用；同名普通按钮不会被改造成菜单', async () => {

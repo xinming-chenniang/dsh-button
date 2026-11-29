@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MAX_BUTTONS, MAX_MENU_ITEMS } from '../lib/buttons.js'
+import { MAX_BUTTONS, MAX_MENU_ITEMS, DEFAULT_BUTTONS } from '../lib/buttons.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const CLIENT = join(HERE, '..', 'lib', 'client.js')
@@ -2322,6 +2322,61 @@ test('clampEditorPos：把面板夹回视口，四周至少留 margin', async ()
   assert.deepEqual(clampEditorPos({ left: 9999, top: 9999 }, size, viewport), { left: 416, top: 360 }, '右下夹到边界')
   // 面板比视口还大：至少露出 margin，不能算出负数
   assert.deepEqual(clampEditorPos({ left: 0, top: 0 }, { width: 2000, height: 2000 }, viewport), { left: 8, top: 8 })
+})
+
+test('预设按钮模板：继续/改写与默认按钮一致，「看代码」只在这里提供', async () => {
+  const plugin = await loadPlugin()
+  const { PRESET_TEMPLATES } = plugin.__internals
+  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续', '改写', '看代码'], '三个预设')
+  for (const preset of PRESET_TEMPLATES) {
+    assert.equal(preset.button.kind, 'menu', '预设都是菜单按钮')
+    assert.ok(Array.isArray(preset.button.items) && preset.button.items.length > 0, '带选项')
+    if (preset.key === 'code') continue
+    const def = DEFAULT_BUTTONS.find((item) => item.label === preset.button.label)
+    assert.ok(def, `默认按钮里有 ${preset.button.label}`)
+    assert.deepEqual(preset.button.items, def.items, `${preset.button.label} 的选项两边一字不差`)
+  }
+})
+
+test('设置面板「预设按钮」：三个模板列出来，点添加进列表、之后显示已添加', async () => {
+  const plugin = await loadPlugin()
+  const ctx = makeCtx()
+  const prevFetch = globalThis.fetch
+  const prevStorage = globalThis.localStorage
+  const store = new Map()
+  globalThis.localStorage = {
+    getItem: (key) => (key === 'dsh-button:layout' ? 'below' : (store.get(key) ?? null)),
+    setItem: (key, value) => store.set(key, value),
+    removeItem: (key) => store.delete(key),
+  }
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, buttons: [], hidden: ['continue'], presets: {} }),
+  })
+  try {
+    plugin.apply(ctx)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const mounted = mountDock(ctx)
+    findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
+    assert.ok(findByClass(mounted.tree, 'dsh-preset-section'), '设置面板里有「预设按钮」板块')
+    assert.deepEqual(
+      findAllByClass(mounted.tree, 'dsh-preset-label').map((node) => node.children[0]),
+      ['继续', '改写', '看代码'],
+    )
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 0, '列表本来是空的')
+    findAllByClass(mounted.tree, 'dsh-preset-add')[1].props.onClick() // 添加「改写」
+    await tick()
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「改写」进了列表')
+    const buttons = findAllByClass(mounted.tree, 'dsh-preset-add')
+    assert.equal(buttons[1].props.disabled, true, '已添加过就不能再点')
+    assert.equal(buttons[1].children[0], '已添加')
+    assert.equal(buttons[0].props.disabled, false, '别的预设还能加')
+  } finally {
+    globalThis.fetch = prevFetch
+    if (prevStorage === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = prevStorage
+  }
 })
 
 test('设置面板可拖动：标题栏拖拽改 left/top 并记住；双击复位；按钮上不启动拖动', async () => {

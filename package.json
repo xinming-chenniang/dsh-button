@@ -11,7 +11,8 @@
     "./client": "./lib/client.js",
     "./tools": "./lib/tools.js",
     "./package.json": "./package.json",
-    "./locale/*.json": "./locale/*.json"
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./assets/icon-180.png"
   },
   "publishConfig": {
     "access": "public"

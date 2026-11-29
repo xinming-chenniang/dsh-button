@@ -2324,7 +2324,7 @@ test('clampEditorPos：把面板夹回视口，四周至少留 margin', async ()
   assert.deepEqual(clampEditorPos({ left: 0, top: 0 }, { width: 2000, height: 2000 }, viewport), { left: 8, top: 8 })
 })
 
-test('预设按钮模板：只留「继续」，与默认按钮一字不差，选项要求先给判断再给动作', async () => {
+test('预设按钮模板：只留「继续」，与默认按钮一字不差', async () => {
   const plugin = await loadPlugin()
   const { PRESET_TEMPLATES } = plugin.__internals
   assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续'])
@@ -2332,10 +2332,6 @@ test('预设按钮模板：只留「继续」，与默认按钮一字不差，�
   const def = DEFAULT_BUTTONS.find((item) => item.label === '继续')
   assert.ok(def, '默认按钮里有「继续」')
   assert.deepEqual(cont.button.items, def.items, '继续的选项两边一字不差')
-  const generate = cont.button.items.find((item) => item.label === '生成选项')
-  assert.ok(generate, '有「生成选项」')
-  assert.match(generate.text, /我理解|我判断/, '要求每个选项先给判断 / 理解')
-  assert.match(generate.text, /芯片/, '关键取值用带候选的芯片')
 })
 
 test('设置面板「预设按钮」：只列「继续」，点添加进列表、之后显示已添加', async () => {

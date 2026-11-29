@@ -196,18 +196,6 @@ function findByType(node, type) {
 }
 
 /** 收集所有 class 命中的元素（编辑器里每行都有 ↑↓，必须按序取）；按 class token 匹配。 */
-/** 2026-11-30 设置面板重构：一行 = 摘要（data-label / data-mode），编辑区点开才渲染。 */
-function rowNodes(tree) { return findAllByClass(tree, 'dsh-custom-row') }
-function rowLabels(tree) { return rowNodes(tree).map((row) => String(row.props?.['data-label'] ?? '')) }
-function rowModes(tree) { return rowNodes(tree).map((row) => String(row.props?.['data-mode'] ?? '')) }
-function rowIndexByLabel(tree, label) { return rowLabels(tree).indexOf(label) }
-function openRow(tree, index) {
-  const row = rowNodes(tree)[index]
-  if (row === null || row === undefined) throw new Error(`没有第 ${index} 行`)
-  if (row.props['aria-expanded'] !== 'true') row.props.onClick()
-  return row
-}
-
 function findAllByClass(node, className) {
   const found = []
   const walk = (item) => {
@@ -619,7 +607,7 @@ test('自定义按钮：编辑器里 ↑↓ 手动调整顺序，保存后按新
     plugin.apply(ctx)
     await new Promise((resolve) => setTimeout(resolve, 0))
     const mounted = mountDock(ctx)
-    const labelsOf = () => rowLabels(mounted.tree)
+    const labelsOf = () => findAllByClass(mounted.tree, 'dsh-custom-label-input').map((input) => input.props.value)
 
     // 点「＋」打开编辑器：行序 = 配置数组顺序
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
@@ -634,7 +622,8 @@ test('自定义按钮：编辑器里 ↑↓ 手动调整顺序，保存后按新
     const keyByLabel = () => {
       const map = {}
       for (const node of findAllByClass(mounted.tree, 'dsh-custom-row')) {
-        map[String(node.props['data-label'] ?? '')] = node.props['data-key']
+        const label = findByClass(node, 'dsh-custom-label-input').props.value
+        map[label] = node.props.key
       }
       return map
     }
@@ -736,7 +725,7 @@ test('编辑器：拖动落点用零回流插入线指示（插占位节点会�
     await new Promise((resolve) => setTimeout(resolve, 0))
     const mounted = mountDock(ctx)
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
-    const labels = () => rowLabels(mounted.tree)
+    const labels = () => findAllByClass(mounted.tree, 'dsh-custom-label-input').map((input) => input.props.value)
     const rightSection = () => findByClass(mounted.tree, 'dsh-section-right')
     /** 带插入指示线（box-shadow）的节点。指示线用样式画，**不插节点**：插节点会推走下面的行，dragover 目标来回横跳。 */
     const lineOf = (node) => String(node?.props?.style?.boxShadow ?? '')
@@ -946,16 +935,13 @@ test('编辑器：动作按「左侧 / 右侧」两区分开；保存带上每�
 
     const leftSection = () => findByClass(mounted.tree, 'dsh-section-left')
     const rightSection = () => findByClass(mounted.tree, 'dsh-section-right')
-    const labelsOf = (section) => rowLabels(section)
+    const labelsOf = (section) => findAllWithClassToken(section, 'dsh-custom-label-input').map((input) => input.props.value)
     // 缺省位置按方式派生：insert → 左侧、send → 右侧（与 1.3 的位置完全一致）
     assert.deepEqual(labelsOf(rightSection()), ['甲'])
     assert.deepEqual(labelsOf(leftSection()), ['乙'])
-    assert.deepEqual(rowModes(rightSection()), ['send'])
-    assert.deepEqual(rowModes(leftSection()), ['insert'])
+    assert.equal(findAllWithClassToken(rightSection(), 'dsh-mode-send')[0].props['aria-checked'], true)
+    assert.equal(findAllWithClassToken(leftSection(), 'dsh-mode-insert')[0].props['aria-checked'], true)
 
-    // 页脚只在有改动时出现：点开 甲、把标签改成带尾空格（保存时会被 trim 回去）
-    openRow(mounted.tree, rowIndexByLabel(mounted.tree, '甲'))
-    findByClass(mounted.tree, 'dsh-custom-label-input').props.onChange({ target: { value: '甲 ' } })
     findByClass(mounted.tree, 'dsh-custom-save').props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 0))
     assert.equal(posts.length, 1)
@@ -1014,19 +1000,18 @@ test('编辑器：⇄ 换侧才换区；改方式不换区；每区「＋ 新按
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
 
     const section = (side) => findByClass(mounted.tree, `dsh-section-${side}`)
-    const labels = (side) => rowLabels(section(side))
+    const labels = (side) => findAllWithClassToken(section(side), 'dsh-custom-label-input').map((input) => input.props.value)
 
     // 左侧一开始没有行（甲是发送按钮，缺省在右侧）
     assert.deepEqual(labels('left'), [])
     // 在左侧加一条：空行落在左侧，动作默认「填入」
     findByClass(mounted.tree, 'dsh-custom-add-left').props.onClick()
     assert.deepEqual(labels('left'), [''])
-    assert.deepEqual(rowModes(section('left')), ['insert'], '左侧新行默认填入')
+    assert.equal(findAllWithClassToken(section('left'), 'dsh-mode-insert')[0].props['aria-checked'], true, '左侧新行默认填入')
     // 改「方式」不换区：甲改成填入后仍留在右侧（位置与动作解耦）
-    openRow(mounted.tree, rowIndexByLabel(mounted.tree, '甲'))
     findAllWithClassToken(section('right'), 'dsh-mode-insert')[0].props.onClick()
     assert.deepEqual(labels('right'), ['甲'], '改方式不换区')
-    assert.deepEqual(rowModes(section('right')), ['insert'])
+    assert.equal(findAllWithClassToken(section('right'), 'dsh-mode-insert')[0].props['aria-checked'], true)
     // 没有 ⇄ 了：把甲拖到左侧分区上 → 换到左侧并排在末尾
     findAllByClass(section('right'), 'dsh-custom-drag-handle')[0].props.onDragStart({})
     section('left').props.onDrop({ preventDefault() {}, stopPropagation() {} })
@@ -1058,7 +1043,7 @@ test('编辑器：↑↓ 只在同区内换位（跳过另一区的行）', asyn
     const mounted = mountDock(ctx)
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
 
-    const labelsOf = (section) => rowLabels(section)
+    const labelsOf = (section) => findAllWithClassToken(section, 'dsh-custom-label-input').map((input) => input.props.value)
     let rightSection = findByClass(mounted.tree, 'dsh-section-right')
     assert.deepEqual(labelsOf(rightSection), ['甲', '丙'], '左侧那条（填入类）不参与右侧区的排序')
     // 把丙拖到甲上（全局下标：乙 0、甲 1、丙 2）
@@ -1096,13 +1081,10 @@ test('编辑器浮层 portal 到 body：不再被宿主「回到底部」浮动�
     assert.ok(portal, '打开编辑器后应当用 createPortal 渲染（否则会被聊天区浮动按钮盖住）')
     assert.equal(portal.props.container, body, 'portal 容器必须是 document.body')
     assert.ok(findByClass(portal, 'dsh-section-right'), '编辑器内容应挂在 portal 里')
+    assert.ok(findByClass(portal, 'dsh-custom-save'), '保存按钮也在 portal 里')
     assert.ok(findByClass(portal, 'dsh-custom-editor-backdrop'), '面板背后有透明遮罩')
-    // 页脚只在有改动时出现：加一条 → 出现「取消 / 保存」
-    findByClass(portal, 'dsh-custom-add-right').props.onClick()
-    const portalAfter = findByType(mounted.tree, 'portal')
-    assert.ok(findByClass(portalAfter, 'dsh-custom-save'), '保存按钮也在 portal 里')
-    findByClass(portalAfter, 'dsh-custom-cancel').props.onClick()
-    assert.equal(findByType(mounted.tree, 'portal'), null, '点「取消」关闭设置面板')
+    findByClass(portal, 'dsh-custom-editor-backdrop').props.onClick()
+    assert.equal(findByType(mounted.tree, 'portal'), null, '点击面板外关闭设置面板')
   } finally {
     globalThis.fetch = prevFetch
     if (prevDocument === undefined) delete globalThis.document
@@ -1167,14 +1149,11 @@ test('编辑器控件：都有说明性 title，预设删除/恢复跟随当前�
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
 
     const titleOf = (node) => String(node?.props?.title ?? '')
+    assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-save')), '保存到配置文件')
+    assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-cancel')), '放弃修改')
     assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-close')), '关闭编辑器')
     assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-add-left')), '新按钮（左侧）')
     assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-add-right')), '新按钮（右侧）')
-    // 页脚 / 行内控件：要有改动、点开一行才出现
-    findByClass(mounted.tree, 'dsh-custom-add-right').props.onClick()
-    openRow(mounted.tree, 0)
-    assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-save')), '保存到配置文件')
-    assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-cancel')), '放弃修改')
     assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-remove')), '删除这条')
     assert.equal(titleOf(findByClass(mounted.tree, 'dsh-custom-mode')), '点一下做什么')
   } finally {
@@ -1427,7 +1406,8 @@ test('继续也是普通按钮：能跟自定义一起排序；＋ 在左组最�
     assert.equal(insertGroup.children[0].props.className, 'dsh-custom-manage', '＋ 固定在左组最前')
 
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
-    const labelsOf = () => rowLabels(findByClass(mounted.tree, 'dsh-section-right'))
+    const labelsOf = () => findAllWithClassToken(findByClass(mounted.tree, 'dsh-section-right'), 'dsh-custom-label-input')
+      .map((input) => input.props.value)
     assert.deepEqual(labelsOf(), ['继续', '甲', '乙'], '继续现在是第一条普通按钮')
     // 把继续拖到乙上 → 甲 继续 乙
     findAllByClass(mounted.tree, 'dsh-custom-drag-handle')[0].props.onDragStart({})
@@ -2131,9 +2111,6 @@ test('保存失败：原因显示在常驻页脚（不藏在可滚动正文里�
     await new Promise((resolve) => setTimeout(resolve, 0))
     const mounted = mountDock(ctx)
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
-    // 页脚只在有改动时出现：先改一条标签，再保存（服务端会拒绝）
-    openRow(mounted.tree, 0)
-    findByClass(mounted.tree, 'dsh-custom-label-input').props.onChange({ target: { value: '甲2' } })
     findByClass(mounted.tree, 'dsh-custom-save').props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 0))
     const errorBox = findByClass(mounted.tree, 'dsh-custom-error')
@@ -2168,13 +2145,13 @@ test('模型实验开关：勾选后写 localStorage 并强制收起', async () 
     querySelector: () => null,
   }
   globalThis.localStorage = {
-    store: new Map([['dsh-button:layout', 'bar']]),
+    store: new Map([['dsh-button:layout', 'below']]),
     getItem(key) { return this.store.get(key) ?? null },
     setItem(key, value) { this.store.set(key, value) },
   }
   try {
     plugin.apply(ctx)
-    const mounted = mountRegistration(ctx, 'dsh-button:insert')
+    const mounted = mountDock(ctx)
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
     findByClass(mounted.tree, 'dsh-display-toggle').props.onClick()
     const checkbox = findByClass(mounted.tree, 'dsh-model-compact')
@@ -2605,7 +2582,6 @@ test('控制行：左组保存后右组重挂，外观立即生效（不用重�
     // 编辑器从 ⋮（左组）打开，把「甲」改成填入（外观随方式变成描边），保存
     const left = mountRegistration(ctx, 'dsh-button:insert')
     findByClass(left.tree, 'dsh-custom-manage').props.onClick()
-    openRow(left.tree, 0)
     findByClass(left.tree, 'dsh-mode-insert').props.onClick()
     findByClass(left.tree, 'dsh-custom-save').props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -2800,17 +2776,9 @@ test('变量化来源：编辑器没有来源下拉，来源显示成文字里�
     assert.equal(findByClass(mounted.tree, 'dsh-custom-source'), null, '来源下拉已经去掉')
     assert.equal(findByClass(mounted.tree, 'dsh-quote-toggle'), null, '没有独立的引用开关')
     assert.equal(findByClass(mounted.tree, 'dsh-quote-source'), null, '没有「引用什么」下拉')
-    // 编辑区逐行点开才渲染：一条一条读
-    const textAt = (i) => {
-      openRow(mounted.tree, i)
-      return findByClass(mounted.tree, 'dsh-custom-text-input').props.value
-    }
-    const texts = rowLabels(mounted.tree).map((_label, i) => textAt(i))
+    const texts = findAllByClass(mounted.tree, 'dsh-custom-text-input').map((input) => input.props.value)
     assert.deepEqual(texts.sort(), ['{{上一条}}', '解释：{{选中}}'].sort(), '来源摊成文字里的变量')
 
-    // 制造一处改动，让页脚出现（按标签定位，DOM 里是先左区后右区）
-    openRow(mounted.tree, rowIndexByLabel(mounted.tree, '重发'))
-    findByClass(mounted.tree, 'dsh-custom-label-input').props.onChange({ target: { value: '重发 ' } })
     findByClass(mounted.tree, 'dsh-custom-save').props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 0))
     const saved = posts[0].buttons.map(({ label, text, source }) => ({ label, text, source }))
@@ -2933,10 +2901,9 @@ test('编辑器：引用不是开关/下拉，而是 `{}` 菜单里的「引用�
 
     assert.equal(findByClass(mounted.tree, 'dsh-quote-toggle'), null, '没有独立开关')
     assert.equal(findByClass(mounted.tree, 'dsh-quote-source'), null, '没有「引用什么」下拉')
-    openRow(mounted.tree, 0)
     assert.deepEqual([...new Set(findAllWithClassToken(mounted.tree, 'dsh-mode-option').map((o) => o.children.join('')))], ['发', '填'], '方式只有发 / 填')
 
-    // 变量芯片常驻在编辑区里（2026-11-30 起不再需要点变量按钮）
+    findByClass(mounted.tree, 'dsh-add-var').props.onClick()
     const chips = findAllWithClassToken(mounted.tree, 'dsh-var-chip')
     assert.deepEqual(chips.map((chip) => chip.props['data-var']),
       ['selection', 'last-user', 'last-assistant', 'draft', 'session-title', 'model', 'time',
@@ -3300,12 +3267,9 @@ test('编辑器：旧 mode=quote 按钮显示成文字里的 {{引用…}}，保
 
     assert.equal(findByClass(mounted.tree, 'dsh-quote-toggle'), null, '迁移后没有开关')
     const left = findByClass(mounted.tree, 'dsh-section-left')
-    assert.deepEqual(rowModes(left), ['insert'], '旧 quote 点法 = 填入')
-    openRow(mounted.tree, 0)
+    assert.equal(findAllWithClassToken(left, 'dsh-mode-insert')[0].props['aria-checked'], true, '旧 quote 点法 = 填入')
     assert.equal(findByClass(mounted.tree, 'dsh-custom-text-input').props.value, '{{引用AI回答}}\\n\\n解释这段')
 
-    // 制造一处改动，让页脚出现
-    findByClass(mounted.tree, 'dsh-custom-label-input').props.onChange({ target: { value: '引用 ' } })
     findByClass(mounted.tree, 'dsh-custom-save').props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 0))
     assert.deepEqual(posts[0].buttons, [
@@ -3541,13 +3505,11 @@ test('编辑器：每行一行（没有 ⚙ 抽屉）；方式单字内联，{} 
     assert.equal(findByClass(mounted.tree, 'dsh-row-toggle'), null, '没有 ⚙ 开关')
     assert.equal(findByClass(mounted.tree, 'dsh-row-meta'), null, '没有抽屉')
     assert.equal(findByClass(mounted.tree, 'dsh-editor-hint'), null, '顶部说明行已移到标题悬停')
-    // 收起时是一行摘要：没有输入框、没有控件
-    assert.equal(findByClass(mounted.tree, 'dsh-custom-text-input'), null, '收起时只有摘要，没有输入框')
-    assert.deepEqual(rowLabels(mounted.tree), ['甲'])
-    openRow(mounted.tree, 0)
     const options = findAllWithClassToken(mounted.tree, 'dsh-mode-option')
     assert.deepEqual(options.map((o) => o.children.join('')), ['发', '填'], '方式单字内联（引用是独立开关）')
-    assert.ok(findByClass(mounted.tree, 'dsh-var-menu'), '变量芯片常驻在编辑区里')
+    assert.equal(findByClass(mounted.tree, 'dsh-var-menu'), null, '变量菜单默认不出')
+    findByClass(mounted.tree, 'dsh-add-var').props.onClick()
+    assert.ok(findByClass(mounted.tree, 'dsh-var-menu'), '点 {} 才出变量菜单')
 
     // 标签留空：占位显示自动标签，保存时补上
     findByClass(mounted.tree, 'dsh-custom-label-input').props.onChange({ target: { value: '' } })
@@ -3577,23 +3539,28 @@ test('可发现性：编辑器「＋ 变量」插入 {{名字}}，并提示这�
     const mounted = mountDock(ctx)
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
 
-    // 行顺序来自当前配置（默认按钮也在这份清单里），所以按标签定位目标行，别假设第 0 行。
-    const target = rowIndexByLabel(mounted.tree, '总结')
-    assert.ok(target >= 0, `找不到目标行，实际：${rowLabels(mounted.tree).join(' | ')}`)
-    openRow(mounted.tree, target)
+    const addVar = findAllByClass(mounted.tree, 'dsh-add-var')[0]
+    assert.ok(addVar, '编辑器每行都有「＋ 变量」')
+    // 行顺序来自当前配置（默认按钮也在这份清单里），所以按文字定位目标行，别假设第 0 行。
+    const textInputs = findAllByClass(mounted.tree, 'dsh-custom-text-input')
+    const target = textInputs.findIndex((input) => input.props.value === '总结这一轮')
+    assert.ok(target >= 0, `找不到目标行，实际：${textInputs.map((i) => i.props.value).join(' | ')}`)
+    const addVars = findAllByClass(mounted.tree, 'dsh-add-var')
+    addVars[target].props.onClick()
     const chips = findAllByClass(mounted.tree, 'dsh-var-chip')
     assert.deepEqual(chips.map((chip) => chip.props['data-var']),
       ['selection', 'last-user', 'last-assistant', 'draft', 'session-title', 'model', 'time',
         'quote:selection', 'quote:last-user', 'quote:last-assistant', 'custom'], '自动读取七个 + 引用块三个 + 问我一个')
     chips.find((chip) => chip.props['data-var'] === 'selection').props.onClick()
-    assert.equal(findByClass(mounted.tree, 'dsh-custom-text-input').props.value, '总结这一轮{{选中}}', '内置变量插到文字末尾')
-    assert.equal(String(findByClass(mounted.tree, 'dsh-var-menu').props['data-asks']), '', '内置变量不算「会先问你」')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-text-input')[target].props.value, '总结这一轮{{选中}}', '内置变量插到文字末尾')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-add-var')[target].props['data-asks'], '', '内置变量不算「会先问你」')
 
+    findAllByClass(mounted.tree, 'dsh-add-var')[target].props.onClick()
     findAllByClass(mounted.tree, 'dsh-var-chip').find((chip) => chip.props['data-var'] === 'custom').props.onClick()
-    assert.equal(findByClass(mounted.tree, 'dsh-custom-text-input').props.value, '总结这一轮{{选中}}{{变量}}')
-    const hint = findByClass(mounted.tree, 'dsh-var-menu')
-    assert.equal(String(hint.props['data-asks']), '变量', '变量菜单标出「会先问你」的名字')
-    assert.ok(findByClass(mounted.tree, 'dsh-row-badge'), '摘要行上标出变量个数')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-text-input')[target].props.value, '总结这一轮{{选中}}{{变量}}')
+    const hint = findAllByClass(mounted.tree, 'dsh-add-var')[target]
+    assert.equal(hint.children.join(''), '{1}', '{} 按钮显示「问我」变量个数')
+    assert.match(String(hint.props.title), /变量/, '悬停写出变量名')
   } finally {
     globalThis.fetch = prevFetch
   }

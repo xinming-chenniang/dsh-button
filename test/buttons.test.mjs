@@ -251,7 +251,7 @@ test('loadConfig：文件不存在 → 自带默认按钮；坏 JSON → 明确�
     assert.equal(fresh.ok, true)
     assert.equal(fresh.exists, false)
     assert.equal(fresh.buttons.length, DEFAULT_BUTTONS.length)
-    assert.deepEqual(fresh.buttons.map((b) => b.label), ['重发', '继续', '示范', '讨论', 'skill', '解释选中区域'])
+    assert.deepEqual(fresh.buttons.map((b) => b.label), ['重发', '继续', '改写', '讨论', 'skill', '解释选中区域'])
     writeFileSync(file, '{ not json', 'utf8')
     const bad = loadConfig(file)
     assert.equal(bad.ok, false)
@@ -610,21 +610,19 @@ test('默认按钮：首次安装的「继续」是菜单（点击发继续，�
   assert.equal(back.text, '')
 })
 
-test('默认按钮：「示范」演示带参数芯片（通用例子，不绑个人场景）', () => {
-  const demo = DEFAULT_BUTTONS.find((item) => item.label === '示范')
-  assert.ok(demo, '默认里有「示范」')
+test('默认按钮：「改写」是给所有人的日常按钮（选中文字 + 方式菜单，不绑任何技能）', () => {
+  const demo = DEFAULT_BUTTONS.find((item) => item.label === '改写')
+  assert.ok(demo, '默认里有「改写」')
   assert.equal(demo.text, '', '菜单本身不带文字')
-  assert.ok(Array.isArray(demo.items) && demo.items.length >= 2, '带选项')
-  const translate = demo.items.find((item) => item.label === '带参数翻译')
-  assert.ok(translate, '带参数翻译')
-  assert.match(translate.text, /\{\{[^}|]+\|[^}]+}}/, '文字里带候选语法')
-  const how = demo.items.find((item) => item.label === '这怎么设')
-  assert.ok(how, '带设置方法说明')
-  assert.doesNotMatch(how.text, /\{\{/, '解释里不要出现会被解析成占位符的花括号')
+  assert.deepEqual(demo.items.map((item) => item.label), ['更短', '更正式', '更口语', '翻成英文', '总结要点'])
+  for (const item of demo.items) {
+    assert.match(item.text, /\{\{引用选中\}\}/, '每项都靠选中的原文')
+    assert.doesNotMatch(item.text, /de-ai-writing|技能/, '不依赖任何本机技能，新装用户也能用')
+  }
   // 存进去再读回来仍是菜单
   const round = validateConfig(DEFAULT_BUTTONS)
   assert.equal(round.ok, true)
-  const back = round.buttons.find((item) => item.label === '示范')
+  const back = round.buttons.find((item) => item.label === '改写')
   assert.equal(back.kind, 'menu')
 })
 

@@ -2324,17 +2324,20 @@ test('clampEditorPos：把面板夹回视口，四周至少留 margin', async ()
   assert.deepEqual(clampEditorPos({ left: 0, top: 0 }, { width: 2000, height: 2000 }, viewport), { left: 8, top: 8 })
 })
 
-test('预设按钮模板：只留「继续」，与默认按钮一字不差', async () => {
+test('预设按钮模板：继续跟默认按钮一字不差，澄清用草稿来源', async () => {
   const plugin = await loadPlugin()
   const { PRESET_TEMPLATES } = plugin.__internals
-  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续'])
+  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续', '澄清'])
   const cont = PRESET_TEMPLATES[0]
   const def = DEFAULT_BUTTONS.find((item) => item.label === '继续')
   assert.ok(def, '默认按钮里有「继续」')
   assert.deepEqual(cont.button.items, def.items, '继续的选项两边一字不差')
+  const clarify = PRESET_TEMPLATES[1]
+  assert.equal(clarify.button.source, 'draft', '澄清读输入框里的草稿')
+  assert.match(clarify.button.text, /\{\{value\}\}/, '模板里用 {{value}} 包住草稿')
 })
 
-test('设置面板「预设按钮」：只列「继续」，点添加进列表、之后显示已添加', async () => {
+test('设置面板「预设按钮」：继续/澄清列出来，点添加进列表、之后显示已添加', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx()
   const prevFetch = globalThis.fetch
@@ -2358,15 +2361,16 @@ test('设置面板「预设按钮」：只列「继续」，点添加进列表�
     assert.ok(findByClass(mounted.tree, 'dsh-preset-section'), '设置面板里有「预设按钮」板块')
     assert.deepEqual(
       findAllByClass(mounted.tree, 'dsh-preset-label').map((node) => node.children[0]),
-      ['继续'],
+      ['继续', '澄清'],
     )
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 0, '列表本来是空的')
-    findAllByClass(mounted.tree, 'dsh-preset-add')[0].props.onClick() // 添加「继续」
+    findAllByClass(mounted.tree, 'dsh-preset-add')[1].props.onClick() // 添加「澄清」
     await tick()
-    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「继续」进了列表')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「澄清」进了列表')
     const buttons = findAllByClass(mounted.tree, 'dsh-preset-add')
-    assert.equal(buttons[0].props.disabled, true, '已添加过就不能再点')
-    assert.equal(buttons[0].children[0], '已添加')
+    assert.equal(buttons[1].props.disabled, true, '已添加过就不能再点')
+    assert.equal(buttons[1].children[0], '已添加')
+    assert.equal(buttons[0].props.disabled, false, '别的预设还能加')
   } finally {
     globalThis.fetch = prevFetch
     if (prevStorage === undefined) delete globalThis.localStorage

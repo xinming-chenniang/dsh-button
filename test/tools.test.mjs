@@ -54,7 +54,7 @@ test('set_options 盖的是「这次调用的会话」，不是界面聚焦的�
   await withTempHome(async (home) => {
     const def = mountTool({ focusedSession: 'session-focused-elsewhere' })
     // 先建一条普通按钮（模拟用户/agent 早先建好的「继续」）
-    await def.execute({ action: 'add', button: { label: '下一步', text: '继续' } }, { agent: { id: 'session-caller' } })
+    await def.execute({ action: 'add', button: { label: '下一步', text: '继续', items: [{ label: '旧', text: '旧', mode: 'send' }] } }, { agent: { id: 'session-caller' } })
     const written = await def.execute({
       action: 'set_options',
       label: '下一步',
@@ -71,7 +71,7 @@ test('set_options 盖的是「这次调用的会话」，不是界面聚焦的�
 test('调用方显式给了 session 时优先用它（例如替另一个会话写）', async () => {
   await withTempHome(async (home) => {
     const def = mountTool({ focusedSession: 'session-focused-elsewhere' })
-    await def.execute({ action: 'add', button: { label: '下一步', text: '继续' } }, { agent: { id: 'session-caller' } })
+    await def.execute({ action: 'add', button: { label: '下一步', text: '继续', items: [{ label: '旧', text: '旧', mode: 'send' }] } }, { agent: { id: 'session-caller' } })
     await def.execute({
       action: 'set_options',
       label: '下一步',
@@ -86,7 +86,7 @@ test('调用方显式给了 session 时优先用它（例如替另一个会话�
 test('拿不到调用上下文时退回界面聚焦的会话（老宿主）', async () => {
   await withTempHome(async (home) => {
     const def = mountTool({ focusedSession: 'session-focused-only' })
-    await def.execute({ action: 'add', button: { label: '下一步', text: '继续' } })
+    await def.execute({ action: 'add', button: { label: '下一步', text: '继续', items: [{ label: '旧', text: '旧', mode: 'send' }] } })
     await def.execute({ action: 'set_options', label: '下一步', items: [{ label: 'A', text: 'a' }] })
     const menu = readMenu(home)
     assert.deepEqual(Object.keys(menu.sessions), ['session-focused-only'])
@@ -96,7 +96,7 @@ test('拿不到调用上下文时退回界面聚焦的会话（老宿主）', as
 test('两个会话各写各的，互不覆盖（同时只能有一个会话写成功 = 已修）', async () => {
   await withTempHome(async (home) => {
     const def = mountTool({ focusedSession: 'session-focused-elsewhere' })
-    await def.execute({ action: 'add', button: { label: '下一步', text: '继续' } }, { agent: { id: 'session-a' } })
+    await def.execute({ action: 'add', button: { label: '下一步', text: '继续', items: [{ label: '旧', text: '旧', mode: 'send' }] } }, { agent: { id: 'session-a' } })
     await def.execute({ action: 'set_options', label: '下一步', items: [{ label: 'A1', text: 'a1' }] }, { agent: { id: 'session-a' } })
     const second = await def.execute({ action: 'set_options', label: '下一步', items: [{ label: 'B1', text: 'b1' }, { label: 'B2', text: 'b2' }] }, { agent: { id: 'session-b' } })
     assert.equal(second.ok, true)
@@ -111,7 +111,7 @@ test('两个会话各写各的，互不覆盖（同时只能有一个会话写�
 test('items: [] 只摘当前会话那一节，别的会话那份留着', async () => {
   await withTempHome(async (home) => {
     const def = mountTool({ focusedSession: 'session-focused-elsewhere' })
-    await def.execute({ action: 'add', button: { label: '下一步', text: '继续' } }, { agent: { id: 'session-a' } })
+    await def.execute({ action: 'add', button: { label: '下一步', text: '继续', items: [{ label: '旧', text: '旧', mode: 'send' }] } }, { agent: { id: 'session-a' } })
     await def.execute({ action: 'set_options', label: '下一步', items: [{ label: 'A1', text: 'a1' }] }, { agent: { id: 'session-a' } })
     await def.execute({ action: 'set_options', label: '下一步', items: [{ label: 'B1', text: 'b1' }] }, { agent: { id: 'session-b' } })
     const cleared = await def.execute({ action: 'set_options', label: '下一步', items: [] }, { agent: { id: 'session-b' } })
@@ -125,7 +125,7 @@ test('items: [] 只摘当前会话那一节，别的会话那份留着', async (
 test('一条按钮最多存 8 个会话的选项，超过淘汰最久没写的那个', async () => {
   await withTempHome(async (home) => {
     const def = mountTool()
-    await def.execute({ action: 'add', button: { label: '下一步', text: '继续' } }, { agent: { id: 'session-0' } })
+    await def.execute({ action: 'add', button: { label: '下一步', text: '继续', items: [{ label: '旧', text: '旧', mode: 'send' }] } }, { agent: { id: 'session-0' } })
     for (let i = 0; i < 9; i++) {
       const at = `2026-11-2${Math.min(i, 8)}T00:00:00.000Z`
       await def.execute({

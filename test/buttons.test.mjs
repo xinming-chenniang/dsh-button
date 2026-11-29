@@ -496,7 +496,7 @@ test('菜单按钮：超 8 项 / 选项缺文字 / 选项标签超长 都明确�
 test('set_options：选项按会话各存一节（DSH_SESSION_ID 补调用方会话），互不覆盖', async () => {
   await withConfigFile(async ({ file }) => {
     saveConfig([
-      { label: '下一步', text: '继续', mode: 'send', source: 'static', style: 'secondary', side: 'right' },
+      { label: '下一步', text: '继续', mode: 'send', items: [{ label: '旧', text: '旧', mode: 'send' }], source: 'static', style: 'secondary', side: 'right' },
     ], [], DEFAULT_PRESETS, file)
     process.env.DSH_SESSION_ID = 'session-aaa'
     const first = runButtonsAction({ action: 'set_options', label: '下一步', items: [{ label: '发版', text: '发吧' }] }, { file })
@@ -562,7 +562,10 @@ test('set_options：items 传空数组 = 摘掉菜单，退回普通按钮', asy
 
 test('set_options：缺 items / 找不到按钮 / 同名歧义 都明确报错', async () => {
   await withConfigFile(async ({ file }) => {
-    saveConfig([{ label: 'A', text: 'a' }, { label: 'A', text: 'b' }], [], DEFAULT_PRESETS, file)
+    saveConfig([
+      { label: 'A', text: 'a', items: [{ label: '旧', text: '旧', mode: 'send' }] },
+      { label: 'A', text: 'b', items: [{ label: '旧', text: '旧', mode: 'send' }] },
+    ], [], DEFAULT_PRESETS, file)
     const missing = runButtonsAction({ action: 'set_options', label: 'A' }, { file })
     assert.equal(missing.ok, false)
     assert.match(missing.message, /items/)
@@ -627,6 +630,28 @@ test('默认按钮：「澄清」是给所有人的日常按钮（草稿来源�
   const back = round.buttons.find((item) => item.label === '澄清')
   assert.equal(back.source, 'draft')
   assert.match(back.text, /\{\{value\}\}/)
+})
+
+test('set_options：继续被删 → 明确停用；同名普通按钮不会被改造成菜单', async () => {
+  await withConfigFile(({ file }) => {
+    // 1) 没有「继续」按钮：返回 not-found，并明确说软触发停用（agent 不该重试）
+    saveConfig([{ label: '收尾', text: '收尾', mode: 'send' }], [], DEFAULT_PRESETS, file)
+    const gone = runButtonsAction({ action: 'set_options', label: '继续', session: 's1', items: [{ label: 'x', text: 'x' }] }, { file })
+    assert.equal(gone.ok, false)
+    assert.equal(gone.error, 'not-found')
+    assert.match(gone.message, /软触发已停用/)
+    // 2) 用户自建同名普通按钮：拒绝接管，且不把它改造成菜单
+    saveConfig([
+      { label: '收尾', text: '收尾', mode: 'send' },
+      { label: '继续', text: '继续', mode: 'send' },
+    ], [], DEFAULT_PRESETS, file)
+    const normal = runButtonsAction({ action: 'set_options', label: '继续', session: 's1', items: [{ label: 'x', text: 'x' }] }, { file })
+    assert.equal(normal.ok, false)
+    assert.equal(normal.error, 'not-a-menu')
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    assert.equal(saved.buttons[1].kind, undefined, '普通按钮没被改造成菜单')
+    assert.equal(saved.buttons[1].sessions, undefined)
+  })
 })
 
 test('propose：把改写请求按会话写进 proposals（不动按钮；界面保存不丢它）', async () => {

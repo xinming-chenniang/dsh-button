@@ -3268,6 +3268,36 @@ test('模板占位符：名字去重、`value` 是保留名、填值替换（缺
   assert.equal(fillPlaceholders('{{x}}', { x: 1 }), '', '非字符串值不参与替换')
 })
 
+test('模板占位符：`{{名字|A|B}}` 带候选，面板给可点芯片（仍可手填）', async () => {
+  const plugin = await loadPlugin()
+  const { placeholderSpecsOf, placeholderNamesOf, fillPlaceholders } = plugin.__internals
+
+  assert.deepEqual(
+    placeholderSpecsOf('把 {{范围|今天|昨天|本周}} 的台账汇总'),
+    [{ name: '范围', options: ['今天', '昨天', '本周'] }],
+    '候选按 | 拆开、去两端空格',
+  )
+  assert.deepEqual(placeholderSpecsOf('{{词 | A | B }}'), [{ name: '词', options: ['A', 'B'] }], '名字与候选两侧空格都忽略')
+  assert.deepEqual(
+    placeholderSpecsOf('{{词|A|B}} 和 {{词|C}}'),
+    [{ name: '词', options: ['A', 'B'] }],
+    '同名占位符只取第一次出现的候选',
+  )
+  assert.deepEqual(placeholderSpecsOf('{{词|}}'), [{ name: '词', options: [] }], '空候选 = 普通输入框')
+  assert.deepEqual(placeholderSpecsOf('{{选中|A|B}}'), [], '内置变量不参与，哪怕带了竖线')
+  assert.deepEqual(
+    placeholderNamesOf('{{文件名|a.js|b.js}} {{数量}}'),
+    ['文件名', '数量'],
+    '名字只取竖线前那段，候选不算名字',
+  )
+  assert.equal(
+    fillPlaceholders('把 {{范围|今天|昨天}} 的台账汇总', { 范围: '昨天' }),
+    '把 昨天 的台账汇总',
+    '整段 {{名字|…}} 被选中值替换',
+  )
+  assert.equal(fillPlaceholders('把 {{范围|今天|昨天}} 汇总', { 范围: '今天' }), '把 今天 汇总', '选第一个候选也一样')
+})
+
 test('模板占位符：点按钮先弹填参面板，填完才发送', async () => {
   const plugin = await loadPlugin()
   const calls = []

@@ -3580,3 +3580,30 @@ test('可发现性：带变量的按钮，悬浮提示里标出变量个数', as
 
 
 
+
+test('深色主题：原生下拉跟主题走（先认 class/data-theme，再看 color-scheme）', async () => {
+  const plugin = await loadPlugin()
+  const { detectDarkTheme } = plugin.__internals
+  const prevDocument = globalThis.document
+  const prevStyle = globalThis.getComputedStyle
+  try {
+    globalThis.getComputedStyle = () => ({ colorScheme: '', backgroundColor: '' })
+    globalThis.document = { documentElement: { className: '', dataset: { theme: 'dark' }, getAttribute: () => 'dark' }, body: null }
+    assert.equal(detectDarkTheme(), true, '<html data-theme="dark"> 认深色')
+
+    globalThis.document = { documentElement: { className: 'dark', dataset: {}, getAttribute: () => null }, body: null }
+    assert.equal(detectDarkTheme(), true, '<html class="dark"> 认深色')
+
+    globalThis.document = { documentElement: { className: '', dataset: {}, getAttribute: () => null }, body: null }
+    globalThis.getComputedStyle = () => ({ colorScheme: 'dark', backgroundColor: 'rgb(27,28,30)' })
+    assert.equal(detectDarkTheme(), true, 'color-scheme: dark 认深色')
+
+    globalThis.getComputedStyle = () => ({ colorScheme: 'light', backgroundColor: 'rgb(255,255,255)' })
+    assert.equal(detectDarkTheme(), false, '浅色主题不误判')
+  } finally {
+    if (prevDocument === undefined) delete globalThis.document
+    else globalThis.document = prevDocument
+    if (prevStyle === undefined) delete globalThis.getComputedStyle
+    else globalThis.getComputedStyle = prevStyle
+  }
+})

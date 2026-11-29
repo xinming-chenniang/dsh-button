@@ -2324,22 +2324,21 @@ test('clampEditorPos：把面板夹回视口，四周至少留 margin', async ()
   assert.deepEqual(clampEditorPos({ left: 0, top: 0 }, { width: 2000, height: 2000 }, viewport), { left: 8, top: 8 })
 })
 
-test('预设按钮模板：继续跟默认按钮一致，「摊开」是 Feedforward 入口（不是引用/填变量）', async () => {
+test('预设按钮模板：只留「继续」，与默认按钮一字不差，选项要求先给判断再给动作', async () => {
   const plugin = await loadPlugin()
   const { PRESET_TEMPLATES } = plugin.__internals
-  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续', '摊开'])
-  const cont = PRESET_TEMPLATES.find((preset) => preset.key === 'continue')
+  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续'])
+  const cont = PRESET_TEMPLATES[0]
   const def = DEFAULT_BUTTONS.find((item) => item.label === '继续')
   assert.ok(def, '默认按钮里有「继续」')
   assert.deepEqual(cont.button.items, def.items, '继续的选项两边一字不差')
-  const ff = PRESET_TEMPLATES.find((preset) => preset.key === 'feedforward')
-  assert.ok(ff, '有 Feedforward 入口')
-  assert.equal(ff.button.mode, 'send', '点一下直接发指令')
-  assert.doesNotMatch(ff.button.text, /\{\{/, '文字里不能带占位符，否则它自己会弹填参面板')
-  assert.match(ff.button.text, /写进「继续」/, '让 agent 把摊开的选项写进继续菜单')
+  const generate = cont.button.items.find((item) => item.label === '生成选项')
+  assert.ok(generate, '有「生成选项」')
+  assert.match(generate.text, /我理解|我判断/, '要求每个选项先给判断 / 理解')
+  assert.match(generate.text, /芯片/, '关键取值用带候选的芯片')
 })
 
-test('设置面板「预设按钮」：继续/摊开列出来，点添加进列表、之后显示已添加', async () => {
+test('设置面板「预设按钮」：只列「继续」，点添加进列表、之后显示已添加', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx()
   const prevFetch = globalThis.fetch
@@ -2363,16 +2362,15 @@ test('设置面板「预设按钮」：继续/摊开列出来，点添加进列�
     assert.ok(findByClass(mounted.tree, 'dsh-preset-section'), '设置面板里有「预设按钮」板块')
     assert.deepEqual(
       findAllByClass(mounted.tree, 'dsh-preset-label').map((node) => node.children[0]),
-      ['继续', '摊开'],
+      ['继续'],
     )
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 0, '列表本来是空的')
-    findAllByClass(mounted.tree, 'dsh-preset-add')[1].props.onClick() // 添加「摊开」
+    findAllByClass(mounted.tree, 'dsh-preset-add')[0].props.onClick() // 添加「继续」
     await tick()
-    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「摊开」进了列表')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「继续」进了列表')
     const buttons = findAllByClass(mounted.tree, 'dsh-preset-add')
-    assert.equal(buttons[1].props.disabled, true, '已添加过就不能再点')
-    assert.equal(buttons[1].children[0], '已添加')
-    assert.equal(buttons[0].props.disabled, false, '别的预设还能加')
+    assert.equal(buttons[0].props.disabled, true, '已添加过就不能再点')
+    assert.equal(buttons[0].children[0], '已添加')
   } finally {
     globalThis.fetch = prevFetch
     if (prevStorage === undefined) delete globalThis.localStorage

@@ -255,7 +255,7 @@ test('loadConfig：文件不存在 → 自带默认按钮；坏 JSON → 明确�
     assert.equal(fresh.ok, true)
     assert.equal(fresh.exists, false)
     assert.equal(fresh.buttons.length, DEFAULT_BUTTONS.length)
-    assert.deepEqual(fresh.buttons.map((b) => b.label), ['重发', '继续', '改写', '讨论', 'skill', '解释选中区域'])
+    assert.deepEqual(fresh.buttons.map((b) => b.label), ['重发', '继续', '澄清', '讨论', 'skill', '解释选中区域'])
     writeFileSync(file, '{ not json', 'utf8')
     const bad = loadConfig(file)
     assert.equal(bad.ok, false)
@@ -614,20 +614,19 @@ test('默认按钮：首次安装的「继续」是菜单（点击发继续，�
   assert.equal(back.text, '')
 })
 
-test('默认按钮：「改写」是给所有人的日常按钮（选中文字 + 方式菜单，不绑任何技能）', () => {
-  const demo = DEFAULT_BUTTONS.find((item) => item.label === '改写')
-  assert.ok(demo, '默认里有「改写」')
-  assert.equal(demo.text, '', '菜单本身不带文字')
-  assert.deepEqual(demo.items.map((item) => item.label), ['更短', '更正式', '更口语', '翻成英文', '总结要点'])
-  for (const item of demo.items) {
-    assert.match(item.text, /\{\{引用选中\}\}/, '每项都靠选中的原文')
-    assert.doesNotMatch(item.text, /de-ai-writing|技能/, '不依赖任何本机技能，新装用户也能用')
-  }
-  // 存进去再读回来仍是菜单
+test('默认按钮：「澄清」是给所有人的日常按钮（草稿来源，发送前把请求改写成参数芯片）', () => {
+  const demo = DEFAULT_BUTTONS.find((item) => item.label === '澄清')
+  assert.ok(demo, '默认里有「澄清」')
+  assert.equal(demo.mode, 'send')
+  assert.equal(demo.source, 'draft', '读输入框里的草稿')
+  assert.match(demo.text, /\{\{value\}\}/, '模板里用 {{value}} 包住草稿')
+  assert.match(demo.text, /propose/, '让 agent 用 dsh_button 的 propose 写回')
+  // 存进去再读回来原样（草稿来源 + 模板）
   const round = validateConfig(DEFAULT_BUTTONS)
   assert.equal(round.ok, true)
-  const back = round.buttons.find((item) => item.label === '改写')
-  assert.equal(back.kind, 'menu')
+  const back = round.buttons.find((item) => item.label === '澄清')
+  assert.equal(back.source, 'draft')
+  assert.match(back.text, /\{\{value\}\}/)
 })
 
 test('propose：把改写请求按会话写进 proposals（不动按钮；界面保存不丢它）', async () => {

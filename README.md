@@ -6,19 +6,14 @@
 
 > 如果对您有帮助，请点个 ⭐ Star。有问题欢迎开 [Issue](https://github.com/xinming-chenniang/dsh-button/issues)，或者直接给我发邮件 xinming-chenniang@qq.com。
 
-![新装默认界面（深色主题）的动作行：⋮ 设置、讨论/解释/总结（描边，填入）、重发/继续 ▴（实底，发送）](assets/hero-dark.png)
+![浅色主题下的动作行：⋮ 设置、讨论/解释/总结（描边，填入）、重发/继续 ▴（实底，发送）](assets/hero-light.png)
 
-> 截图来自真实桌面端的新装默认状态（未改过配置）。左侧三个是「填入」类（描边），右侧两个是「发送」类（实底）；
-> 「继续」是菜单按钮，箭头朝上 `▴`。浅色主题下同一套按钮的位置与行为完全一致，只是底色不同。
+> 真实界面截图（新装默认状态，未改过配置）。左侧三个是「填入」类（描边），右侧两个是「发送」类（实底）；
+> 「继续」是菜单按钮，箭头朝上 `▴`。
 
-| 官方默认 · 浅色 | 官方默认 · 深色 |
-|---|---|
-| ![官方默认浅色主题下的动作行：⋮、讨论/说明、总结/继续](assets/skin-official-light.png) | ![官方默认深色主题下的动作行](assets/skin-official-dark.png) |
-| **示例皮肤 · 浅色** | **示例皮肤 · 深色** |
-| ![示例皮肤浅色主题下的动作行](https://raw.githubusercontent.com/xinming-chenniang/dsh-button/main/assets/skin-light.png) | ![示例皮肤深色主题下的动作行](https://raw.githubusercontent.com/xinming-chenniang/dsh-button/main/assets/skin-dark.png) |
+![深色主题下的同一套按钮](assets/hero-dark.png)
 
-> 同一套按钮在官方默认和示例皮肤、浅色和深色下位置和行为都不变。
-> 默认：左侧放「填入」类（描边），右侧放「发送」类（浅底实底）；位置能在设置里单独改，外观随方式固定。
+> 深浅两套是同一份配置，只是宿主主题不同；位置与行为完全一致。
 
 ## 安装
 
@@ -186,7 +181,8 @@ dsh plugin --profile <你的profile> add github:xinming-chenniang/dsh-button#v1.
 
 ![设置面板：输入框左侧/右侧两个区、每行标签+文字、悬停才出拖柄与控件，页脚显示选项](assets/settings-panel.png)
 
-> 截图同样是真实桌面端的新装默认状态（深色主题，第 1 行处于悬停态，所以露出了 `⠿` / `{}` / `发·填` / `×`）。
+> 真实界面截图（新装默认状态，浅色主题；深色版见 [settings-panel-dark.png](assets/settings-panel-dark.png)）。
+> 每行悬停或聚焦时才露出 `⠿` / `{}` / `发·填` / `×` —— 静态只有「标签 + 文字」。
 
 ### 改按钮
 

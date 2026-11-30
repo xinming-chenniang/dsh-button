@@ -2344,7 +2344,8 @@ test('预设按钮模板：五个能力示例（继续/澄清/选项按钮/组�
   assert.equal(group.button.kind, 'menu', '组按钮是菜单按钮')
   assert.deepEqual(group.button.items.map((item) => item.label), ['选项一', '选项二'], '组按钮自带两个占位选项')
   assert.equal(group.button.text, '', '主按钮不发送固定文字')
-  assert.match(group.button.fill ?? '', /使用说明/, '主按钮把使用说明填进输入框')
+  assert.match(group.button.fill ?? '', /「组按钮」/, '主按钮把使用说明填进输入框（开头的「组按钮」）')
+  assert.match(group.button.fill ?? '', /折叠按钮|悬浮展开|子按钮/, '说明里写清折叠/子按钮的用法')
   assert.equal(group.button.fill?.includes('{{') ?? false, false, '使用说明不带占位符，填入即可读')
   assert.equal(group.button.mode, 'insert', '主按钮是填入（不发送）')
   for (const item of group.button.items) {

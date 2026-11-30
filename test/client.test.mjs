@@ -3752,3 +3752,36 @@ test('菜单按钮带 fill（无占位符）：点主按钮把使用说明填进
     globalThis.fetch = prevFetch
   }
 })
+
+test('填参面板：自由文本字段是多行输入，Shift+Enter 换行、Enter 执行', async () => {
+  const plugin = await loadPlugin()
+  const calls = []
+  const ctx = makeCtx({ calls })
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, buttons: [{ label: '配置', text: '配置 {{选项清单}}' }] }),
+  })
+  try {
+    plugin.apply(ctx)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const mounted = mountDock(ctx)
+    actionByLabel(mounted.tree, '配置').props.onClick()
+    const area = findByClass(mounted.tree, 'dsh-fill-input')
+    assert.equal(area.type, 'textarea', '自由文本用多行输入')
+    assert.ok(area.props.placeholder, '有格式提示占位文案')
+    // Shift+Enter：不提交，交给浏览器换行
+    let prevented = false
+    area.props.onKeyDown({ key: 'Enter', shiftKey: true, preventDefault: () => { prevented = true } })
+    assert.equal(prevented, false, 'Shift+Enter 不拦默认（换行）')
+    assert.deepEqual(calls, [], 'Shift+Enter 不提交')
+    // Enter：提交
+    area.props.onChange({ target: { value: '甲：发甲\n乙：发乙' } })
+    findByClass(mounted.tree, 'dsh-fill-input').props.onKeyDown({ key: 'Enter', preventDefault: () => {} })
+    const sent = calls.filter((call) => call[0] === 'setDraft').pop()
+    assert.ok(String(sent?.[1]).includes('甲：发甲'), 'Enter 提交并把多行内容填进去')
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})

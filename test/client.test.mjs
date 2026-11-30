@@ -2327,10 +2327,10 @@ test('clampEditorPos：把面板夹回视口，四周至少留 margin', async ()
   assert.deepEqual(clampEditorPos({ left: 0, top: 0 }, { width: 2000, height: 2000 }, viewport), { left: 8, top: 8 })
 })
 
-test('预设按钮模板：四个能力示例（继续/澄清/选项按钮/解释选区），继续跟默认按钮一字不差', async () => {
+test('预设按钮模板：五个能力示例（继续/澄清/选项按钮/组按钮/解释选区），继续跟默认按钮一字不差', async () => {
   const plugin = await loadPlugin()
   const { PRESET_TEMPLATES } = plugin.__internals
-  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续', '澄清', '选项按钮', '解释'])
+  assert.deepEqual(PRESET_TEMPLATES.map((preset) => preset.button.label), ['继续', '澄清', '选项按钮', '组按钮', '解释'])
   const cont = PRESET_TEMPLATES[0]
   const def = DEFAULT_BUTTONS.find((item) => item.label === '继续')
   assert.ok(def, '默认按钮里有「继续」')
@@ -2340,12 +2340,16 @@ test('预设按钮模板：四个能力示例（继续/澄清/选项按钮/解�
   assert.match(clarify.button.text, /\{\{value\}\}/, '模板里用 {{value}} 包住草稿')
   const chips = PRESET_TEMPLATES[2]
   assert.match(chips.button.text, /\{\{[^}|]+\|[^}]+}}/, '选项按钮示例带候选')
-  const explain = PRESET_TEMPLATES[3]
+  const group = PRESET_TEMPLATES.find((preset) => preset.key === 'group')
+  assert.equal(group.button.kind, 'menu', '组按钮是菜单按钮')
+  assert.deepEqual(group.button.items.map((item) => item.label), ['选项一', '选项二'], '组按钮自带两个占位选项')
+  assert.match(group.button.text, /set_options/, '组按钮点一下会让 agent 用 set_options 配选项')
+  const explain = PRESET_TEMPLATES.find((preset) => preset.key === 'explain')
   assert.equal(explain.button.source, 'selection', '解释示例读选区')
   assert.equal(explain.button.mode, 'send', '解释示例是直接发送')
 })
 
-test('示例摆法：空态四颗胶囊（B），有按钮后收进「＋ 新按钮」旁的下拉（C）', async () => {
+test('示例摆法：空态五颗胶囊（B），有按钮后收进「＋ 新按钮」旁的下拉（C）', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx()
   const prevFetch = globalThis.fetch
@@ -2370,10 +2374,10 @@ test('示例摆法：空态四颗胶囊（B），有按钮后收进「＋ 新按
     assert.ok(findByClass(mounted.tree, 'dsh-empty-presets'), '空列表时有引导块')
     assert.deepEqual(
       findAllByClass(mounted.tree, 'dsh-empty-preset').map((button) => button.children[0]),
-      ['继续', '澄清', '选项按钮', '解释'],
+      ['继续', '澄清', '选项按钮', '组按钮', '解释'],
     )
     assert.equal(findByClass(mounted.tree, 'dsh-preset-select'), null, '空态不再重复摆一条下拉')
-    findAllByClass(mounted.tree, 'dsh-empty-preset')[3].props.onClick() // 添加「解释」
+    findAllByClass(mounted.tree, 'dsh-empty-preset')[4].props.onClick() // 添加「解释」
     await tick()
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「解释」进了列表')
     assert.match(String(findByClass(mounted.tree, 'dsh-editor-toast').children[0]), /已加到输入框左侧/, '提示落到哪一侧')
@@ -2388,7 +2392,7 @@ test('示例摆法：空态四颗胶囊（B），有按钮后收进「＋ 新按
     assert.ok(String(optionText[0]).includes('从示例添加'), '第一项是「从示例添加」占位')
     assert.deepEqual(
       optionText.slice(1).map((text) => String(text).split(' — ')[0]),
-      ['继续', '澄清', '选项按钮', '解释'],
+      ['继续', '澄清', '选项按钮', '组按钮', '解释'],
     )
     const addedOption = (leftSelect.children ?? []).find((option) => String(option.children[0]).startsWith('解释'))
     assert.equal(addedOption.props.disabled, true, '已添加过就不能再选')

@@ -64,8 +64,17 @@ function fakeRes() {
   }
 }
 
-/** 起插件，返回自定义按钮那条路由的 handler。`reject` 模拟宿主 `ctx.connection.requestRejection` 的判定。 */
-function buttonsHandler({ reject = undefined } = {}) {
+/** 一个新宿主交进来的已认证会话（0.2.2-rc.2 起 handler 的第三个参数）。 */
+const AUTHENTICATED = Object.freeze({ principal: Object.freeze({ kind: 'owner' }) })
+
+/**
+ * 起插件，返回自定义按钮那条路由的 handler。
+ *
+ * `legacy: true` 模拟老宿主（< 0.2.2-rc.2）：`connection.requestRejection` 还在，由它判准入，
+ * `reject` 就是它的结论。默认模拟新宿主：这个**方法已被删除**，准入靠注册时声明的
+ * `auth: 'required'`，handler 只会拿到已经通过的 `peer`。
+ */
+function buttonsHandler({ reject = undefined, legacy = false, peer = AUTHENTICATED } = {}) {
   const routes = new Map()
   const seen = []
   const ctx = {
@@ -79,20 +88,29 @@ function buttonsHandler({ reject = undefined } = {}) {
         return () => {}
       },
     },
-    // 真宿主由 `connection` 服务提供：Host/Origin 栅栏 + 浏览器登录凭证（lib/index.js 的 inject）。
-    connection: {
-      requestRejection: (req) => {
-        seen.push(req)
-        return reject
-      },
-    },
+    // 老宿主：准入由 `connection` 服务提供（Host/Origin 栅栏 + 浏览器登录凭证）。
+    // 新宿主：`requestRejection` 已删除，`connection` 上不再有这个入口。
+    connection: legacy
+      ? {
+          requestRejection: (req) => {
+            seen.push(req)
+            return reject
+          },
+        }
+      : {},
   }
   apply(ctx)
   const captured = routes.get(ROUTE)
   assert.ok(captured, `应当注册 ${ROUTE}`)
   assert.equal(captured.kind, 'exact')
-  captured.handler.seen = seen
-  return captured.handler
+  const handler = captured.handler
+  // 真宿主会按 `auth` 判完再调 handler，并把它准入的 Peer 传进来；这里默认就按「已准入」调。
+  const invoke = (req, res, admitted = peer) => handler(req, res, admitted)
+  invoke.seen = seen
+  invoke.route = captured
+  /* 真宿主没准入时根本不会调 handler；要模拟「没有 Peer」得绕过默认值。 */
+  invoke.raw = handler
+  return invoke
 }
 
 test('validateConfig：接受数组与 {buttons}，去掉首尾空白，hidden 默认空、presets 用默认值', () => {
@@ -372,21 +390,21 @@ test('POST 路由：非法配置 → 400，且不覆盖旧文件（含非法 hid
   })
 })
 
-test('宿主半部声明 connection：访问检查不是可选项，且先于 loopback 判定', async () => {
+test('老宿主仍声明 connection：requestRejection 不是可选项，且先于 loopback 判定', async () => {
   const mod = await import('../lib/index.js')
   assert.ok(mod.inject.includes('webServer'))
-  assert.ok(mod.inject.includes('connection'), 'inject 缺 connection，cordis 就不会在 apply 前等这个服务，检查会静默失效')
+  assert.ok(mod.inject.includes('connection'), 'inject 缺 connection，老宿主上 cordis 就不会在 apply 前等这个服务，requestRejection 检查会静默失效')
 
-  // 顺序：宿主说 401 时，即便来源是外部地址也先按 401 回（fence 在最前）
-  const handler = buttonsHandler({ reject: 401 })
+  // 顺序：老宿主说 401 时，即便来源是外部地址也先按 401 回（fence 在最前）
+  const handler = buttonsHandler({ legacy: true, reject: 401 })
   const res = fakeRes()
   await handler(fakeReq({ method: 'GET', addr: '192.168.1.9' }), res)
   assert.equal(res.out.status, 401)
   assert.equal(res.out.payload.code, 'unauthorized')
 })
 
-test('路由先过 DSH 访问检查：宿主判 401 / 403 时按它的状态码拒绝（没有它，网页也能调这条路由）', async () => {
-  const forbidden = buttonsHandler({ reject: 403 })
+test('老宿主：路由先过 DSH 访问检查，宿主判 401 / 403 时按它的状态码拒绝（没有它，网页也能调这条路由）', async () => {
+  const forbidden = buttonsHandler({ legacy: true, reject: 403 })
   const res403 = fakeRes()
   await forbidden(fakeReq({ method: 'GET' }), res403)
   assert.equal(res403.out.status, 403)
@@ -394,18 +412,35 @@ test('路由先过 DSH 访问检查：宿主判 401 / 403 时按它的状态码�
   assert.equal(res403.out.payload.code, 'forbidden')
   assert.equal(forbidden.seen.length, 1, '每个请求都要问一次宿主，不能缓存判定')
 
-  const unauthenticated = buttonsHandler({ reject: 401 })
+  const unauthenticated = buttonsHandler({ legacy: true, reject: 401 })
   const res401 = fakeRes()
   await unauthenticated(fakeReq({ method: 'POST', body: [{ label: 'a', text: 'b' }] }), res401)
   assert.equal(res401.out.status, 401)
   assert.equal(res401.out.payload.code, 'unauthorized')
 
   // 放行（undefined）后仍走 loopback / 同源 / 方法三道
-  const allowed = buttonsHandler()
+  const allowed = buttonsHandler({ legacy: true })
   const ok = fakeRes()
   await allowed(fakeReq({ method: 'GET' }), ok)
   assert.equal(ok.out.status, 200)
   assert.equal(ok.out.payload.ok, true)
+})
+
+test('新宿主（0.2.2-rc.2+）：路由声明 auth: required，准入不再调 requestRejection（否则 400 Bad Request）', async () => {
+  const handler = buttonsHandler()
+  assert.equal(handler.route.auth, 'required', '新宿主的准入就靠 route.auth，缺了它静态资源式的请求也能进 handler')
+  assert.equal(handler.seen.length, 0, '没有 requestRejection 可调，也不该去调')
+
+  const res = fakeRes()
+  await handler(fakeReq({ method: 'GET' }), res)
+  assert.equal(res.out.status, 200, '新宿主上 GET 应当是 200：调 requestRejection 会抛 TypeError，被宿主兜成 400')
+  assert.equal(res.out.payload.ok, true)
+
+  // 纵深防御：真宿主不该把没有 Peer 的请求交给 handler；真到了也按未认证拒绝，不当放行。
+  const anonymous = fakeRes()
+  await handler.raw(fakeReq({ method: 'GET' }), anonymous, undefined)
+  assert.equal(anonymous.out.status, 401)
+  assert.equal(anonymous.out.payload.code, 'unauthorized')
 })
 
 test('路由的安全边界：非 loopback 403 / 跨源 403 / 其它方法 405', async () => {

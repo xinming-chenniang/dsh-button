@@ -363,7 +363,7 @@ C:\Users\<你>\.dsh\dsh-button\buttons.json
 ## 限制
 
 - 只处理文字：不执行命令、不读文件、不改 git，也不碰凭据。
-- 宿主路由 `/api/dsh-button/buttons` 先过 DSH 自己的访问检查（`ctx.connection.requestRejection`：Host/Origin 栅栏 + 浏览器登录凭证），再叠 loopback 与同源两道：浏览器里打开的网页即使能连到 `127.0.0.1`，也调不动它。
+- 宿主路由 `/api/dsh-button/buttons` 先过 DSH 自己的访问检查（Host/Origin 栅栏 + 浏览器登录凭证），再叠 loopback 与同源两道：浏览器里打开的网页即使能连到 `127.0.0.1`，也调不动它。检查的入口随宿主版本：**0.2.2-rc.2 起**用路由声明的 `auth: 'required'`（通过的会话以 handler 第三个参数 `peer` 交进来），更老的宿主仍问 `ctx.connection.requestRejection`。
 - 来源（上一条 / 草稿 / 选区）只读不写：读不到内容时按钮不动作，提示「没有可用的内容」，不把空消息塞进会话。
 - 来源读取依赖宿主公开面（`eventSource` / `draftSnapshot` / `caretSpan`）；宿主太旧、这些面缺失时同样按「没有可用的内容」降级，不会报错。
 - 「上一条我发的」只取纯文本；附件、图片、引用不会随按钮复制。
@@ -374,13 +374,13 @@ C:\Users\<你>\.dsh\dsh-button\buttons.json
 - 控制行用的是公开插槽，最稳；卡片下方/底部依赖宿主 DOM，DSH 改结构后可能要重新适配。
 - 动作条每侧只显示 6 条，「⋯」入口挂在左侧末尾；右侧溢出时也只能从这里打开全部动作。
 - 面板位置、按钮大小、模型开关存在 localStorage，不跨浏览器/设备同步，也不进配置文件。
-- 当前在 DSH `0.2.2-rc.5` 上测过。`package.json` 声明 `engines.dsh >= 0.2.0-rc.2`；更旧的宿主会缺填入 API，按上面的方式降级。
+- 当前在 DSH `0.2.3-alpha.3` 上测过（路由准入与 `0.2.2-rc.5` 相同）。`package.json` 声明 `engines.dsh >= 0.2.0-rc.2`；更旧的宿主会缺填入 API，按上面的方式降级。
 
 ## 开发
 
 ```powershell
 npm test
-# 150/150
+# 164/164
 ```
 
 主要文件：
@@ -403,8 +403,9 @@ npm test
 
 ## 变更
 
-看 [CHANGELOG.md](CHANGELOG.md)。npm `latest` 与 GitHub Release 都是 **1.5.0**（预判 / 澄清 + 可点候选芯片 + 预设改成能力示例）；
-这份 README 描述的 `main` 比 1.5.0 多一版未发布的 **1.5.1**（预设示例摆法、深色下拉修复、设置面板行布局与可用性 P1–P5、继续菜单精简）。
+看 [CHANGELOG.md](CHANGELOG.md)。npm `latest` 是 **1.5.1** —— 等于 1.5.0（预判 / 澄清 + 可点候选芯片 + 预设改成能力示例）
+加一条路由准入修复（DSH 0.2.2-rc.2 起删掉了 `requestRejection`，不修会 400）。这份 README 描述的 `main`
+在 1.5.0 之上还有一批**未发布**的改动（预设示例摆法、深色下拉、设置面板 P1–P5、继续菜单精简、填参面板多行、组按钮、安全审计 F-4/F-5），发版时统一抬到 1.6.0。
 
 问题反馈：[GitHub Issues](https://github.com/xinming-chenniang/dsh-button/issues)。MIT License。
 

@@ -806,3 +806,27 @@ test('工具：apply 注册 dsh_button，execute 直通 runButtonsAction', async
     assert.equal(silent.length, 0)
   })
 })
+
+test('set_options：shared:true 写共享选项（所有会话共用），不按会话各存一份', async () => {
+  await withConfigFile(async ({ file }) => {
+    saveConfig([
+      { label: '组按钮', text: '配置', mode: 'send', kind: 'menu', items: [{ label: '选项一', text: 'x', mode: 'send' }], source: 'static', style: 'secondary', side: 'right' },
+    ], [], DEFAULT_PRESETS, file)
+    process.env.DSH_SESSION_ID = 'session-aaa'
+    const res = runButtonsAction({
+      action: 'set_options',
+      label: '组按钮',
+      shared: true,
+      items: [{ label: '甲', text: '做甲' }, { label: '乙', text: '做乙' }],
+    }, { file })
+    assert.equal(res.ok, true)
+    assert.equal(res.session, '', 'shared 时不写会话')
+    assert.equal(res.shared, true, '回执标明是共享选项')
+    assert.deepEqual(res.updated.items.map((item) => item.label), ['甲', '乙'], '写进共享 items')
+    assert.equal(res.updated.sessions, undefined, '没有 per-session 那一节')
+    // 别的会话打开也看到同一批（共享 = 全局那一份）
+    const saved = loadConfig(file)
+    assert.deepEqual(saved.buttons[0].items.map((item) => item.label), ['甲', '乙'])
+    delete process.env.DSH_SESSION_ID
+  })
+})

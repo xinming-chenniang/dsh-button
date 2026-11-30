@@ -3,6 +3,31 @@
 > 按版本记录"改了什么、为什么、怎么验证的"。更早的逐版记录在 README 顶部；这里从对外发布版本开始。
 
 
+## 1.5.1 — 2026-11-30：适配 DSH 0.2.2-rc.2+ 的路由准入（`requestRejection` 已被删除）
+
+> 现象：在 DSH `0.2.3-alpha.3` 上，动作条照常渲染，但设置面板读不出配置、保存不回去 ——
+> DevTools 里 `GET http://127.0.0.1:3080/api/dsh-button/buttons` 每几秒一条 **400 (Bad Request)**，响应体是空的。
+>
+> 根因：1.4.1 加的准入 `ctx.connection.requestRejection` 在宿主 **0.2.2-rc.2** 被删了
+> （升级指引 `v0.2.2-rc.2/connection-page-peer` 第 5 条：准入搬到 WebServer，路由用 `auth` 声明，
+> 通过的会话以 handler 第三个参数 `peer` 交进来）。`ctx.connection.requestRejection(req)` 于是抛 `TypeError`，
+> 宿主把 handler 的异常兜成 `400`（`webserver` 的 `listener` 里 `res.writeHead(400)`）—— 也就是那张截图。
+
+- **fix（宿主半部 `lib/index.js`）**：`guard()` 的准入按宿主版本走两条路 ——
+  老宿主（`connection.requestRejection` 还在）照旧问它；新宿主（该方法已删）改由注册时声明的
+  `auth: 'required'` 在 handler **之前**完成 Host/Origin 栅栏与浏览器凭证检查，`handler` 收第三个参数 `peer`。
+  没 Peer 时按 401 拒绝（纵深防御：真宿主不会这么调，但不把「没身份」当放行）。
+- **保留**：loopback / 方法 / 同源三道防线不变；`inject` 仍是 `['webServer', 'connection']`
+  —— 新宿主上 `connection` 只用于识别「老宿主」，`requestRejection` 不存在时不调用。
+- **test（`test/buttons.test.mjs`）**：新增 1 例 6 断言（`auth: 'required'` 已声明 / 不再碰 `requestRejection` /
+  已认证 GET 200 / 无 Peer 401），老宿主的 401 / 403 / 放行用例改成显式 `legacy: true`。`npm test` **149/149**。
+- **真机验证**（不是"单测过了就算过"）：把 `0.2.3-alpha.3-d9aec56` 的真 `@deepseek-ai/dsh-host-webserver`
+  起在随机端口上挂这个插件 —— 旧代码：未认证 GET 401、**已认证 GET / POST / 跨源 / PUT 全是 400**（= 截图）；
+  新代码：未认证 401、已认证 GET 200、已认证 POST 200 且落盘、跨源 403、PUT 405。
+- **兼容**：`engines.dsh` 不抬（仍是 `>= 0.2.0-rc.2`）；新宿主的路由准入是 0.2.2-rc.2 起有的，老宿主继续走 `requestRejection`。
+- **宿主半部改动 → 重启 DSH 生效**（客户端半部未改）。
+
+
 ## 1.5.0 — 2026-11-30：预判（`propose`）+ 可点候选芯片 + 预设改成能力示例
 
 > 主题：把「发出去之前先把话说清楚」做成一条能走的链路 —— agent 把用户那句话改写成一条带候选的请求，

@@ -1085,8 +1085,9 @@ test('编辑器浮层 portal 到 body：不再被宿主「回到底部」浮动�
     assert.ok(findByClass(portal, 'dsh-section-right'), '编辑器内容应挂在 portal 里')
     assert.ok(findByClass(portal, 'dsh-custom-save'), '保存按钮也在 portal 里')
     assert.ok(findByClass(portal, 'dsh-custom-editor-backdrop'), '面板背后有透明遮罩')
-    findByClass(portal, 'dsh-custom-editor-backdrop').props.onClick()
-    assert.equal(findByType(mounted.tree, 'portal'), null, '点击面板外关闭设置面板')
+    // 2026-11-30 起遮罩不再接收点击（避免误关丢改动）：关闭走「取消」
+    findByClass(portal, 'dsh-custom-cancel').props.onClick()
+    assert.equal(findByType(mounted.tree, 'portal'), null, '点「取消」关闭设置面板')
   } finally {
     globalThis.fetch = prevFetch
     if (prevDocument === undefined) delete globalThis.document
@@ -2532,7 +2533,8 @@ test('第一次拖动后：浮窗提示 + 复位按钮；未移动不提示；�
     assert.equal(findByClass(mounted.tree, 'dsh-editor-toast'), null, '复位后提示收起')
 
     // 关掉再打开：重置，再拖又重新出现
-    findByClass(mounted.tree, 'dsh-custom-editor-backdrop').props.onClick()
+    // 2026-11-30 起遮罩不再接收点击：用「取消」关掉再重开
+    findByClass(mounted.tree, 'dsh-custom-cancel').props.onClick()
     findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
     assert.equal(findByClass(mounted.tree, 'dsh-editor-toast'), null, '重新打开后重置')
     drag([10, 10], [40, 30])
@@ -3605,5 +3607,55 @@ test('深色主题：原生下拉跟主题走（先认 class/data-theme，再看
     else globalThis.document = prevDocument
     if (prevStyle === undefined) delete globalThis.getComputedStyle
     else globalThis.getComputedStyle = prevStyle
+  }
+})
+
+test('设置面板：字数上限前移、Esc 先提示再关、遮罩不再误关（2026-11-30 UI 评审 P1/P3）', async () => {
+  const plugin = await loadPlugin()
+  const ctx = makeCtx()
+  const prevFetch = globalThis.fetch
+  const prevDocument = globalThis.document
+  const handlers = {}
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, buttons: [{ label: '甲', text: 'a' }], hidden: ['continue'], presets: {} }),
+  })
+  globalThis.document = {
+    body: {},
+    addEventListener: (type, fn) => { handlers[type] = fn },
+    removeEventListener: () => {},
+  }
+  try {
+    plugin.apply(ctx)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const mounted = mountDock(ctx)
+    findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
+
+    // 遮罩不再接收点击（避免改一半点空白全丢）
+    const backdrop = findByClass(mounted.tree, 'dsh-custom-editor-backdrop')
+    assert.equal(backdrop.props.onClick, undefined, '遮罩不再有点击关闭')
+    assert.equal(backdrop.props.style.pointerEvents, 'none', '遮罩不吃鼠标事件')
+
+    // 上限前移到输入框
+    assert.equal(findByClass(mounted.tree, 'dsh-custom-label-input').props.maxLength, 12)
+    assert.equal(findByClass(mounted.tree, 'dsh-custom-text-input').props.maxLength, 500)
+
+    // Esc：没有改动 → 直接关；有改动 → 第一次只提示
+    findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
+    handlers.keydown({ key: 'Escape' })
+    assert.equal(findByType(mounted.tree, 'portal'), null, '无改动时 Esc 直接关')
+
+    findByClass(mounted.tree, 'dsh-custom-manage').props.onClick()
+    findByClass(mounted.tree, 'dsh-custom-label-input').props.onChange({ target: { value: '甲2' } })
+    handlers.keydown({ key: 'Escape' })
+    assert.ok(findByType(mounted.tree, 'portal'), '有改动时第一次 Esc 不关')
+    assert.match(String(findByClass(mounted.tree, 'dsh-custom-error').children[0]), /Esc/, '页脚提示再按一次')
+    handlers.keydown({ key: 'Escape' })
+    assert.equal(findByType(mounted.tree, 'portal'), null, '第二次 Esc 放弃并关闭')
+  } finally {
+    globalThis.fetch = prevFetch
+    if (prevDocument === undefined) delete globalThis.document
+    else globalThis.document = prevDocument
   }
 })

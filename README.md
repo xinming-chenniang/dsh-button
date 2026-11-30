@@ -151,7 +151,7 @@ dsh plugin --profile <你的profile> add github:xinming-chenniang/dsh-button#v1.
 
 ### 模板变量（点击时才填）
 
-编辑器里**不用记住语法**：每行的 `{}` →「问我」，插一个 `{{变量}}` 到文字末尾，再改成你要的词。有「问我」变量时 `{}` 变成 `{2}` 这样的个数（主色），悬停列出名字；动作条按钮的悬浮提示也会标出变量个数。
+编辑器里**不用记住语法**：每行的 `{}` 打开变量菜单，分三组——**自动读取**（`选中` / `上一条` / `AI回答` …）、**引用块**（`引用选中` / `引用上一条` / `引用AI回答`）、**问我**（`自定义名`，点一下插 `{{自定义名}}` 再改成你要的词）。有「问我」变量时 `{}` 变成 `{2}` 这样的个数（主色），悬停列出名字；动作条按钮的悬浮提示也会标出变量个数。
 
 文字里写 `{{文件名}}`，点按钮会先弹一个小面板让你填，填完才按原来的方式发送 / 填入：
 
@@ -198,15 +198,19 @@ dsh plugin --profile <你的profile> add github:xinming-chenniang/dsh-button#v1.
 - **选项按钮**：示范「可点选项」——`{{名字|A|B}}` 点开是一排能点选的值，不用打字；
 - **解释**：示范「选区来源」——读选中的文字，加「解释：」直接发送。
 
-- 按钮分 **左侧 / 右侧** 两个区；行的顺序就是动作条上的顺序；
-- 每行默认只显示**标签、文字、方式**（`发` / `填` 单字切换，悬停看全名）；鼠标进这一行（或键盘聚焦）才露出 `⠿` 拖动把手、`{}`（插变量）、`×`（删除）——列表扫起来是干净的一列，要改才展开。没有抽屉、没有来源 / 外观下拉——读什么写在文字里（见上面的变量），外观随方式固定；
-- **标签可留空**：留空 = 用文字开头（最多 8 字，变量显示成名字，如 `解释：{{选中}}` → 「解释：选中」）；标签框的占位里直接显示会用的标签；
+- 按钮分 **输入框左侧 / 输入框右侧** 两个区（说明见分区标题的悬停提示：附件键旁 / 发送键旁）；行的顺序就是动作条上的顺序；
+- 每行 = **拖柄 `⠿`（卡片外左侧，悬停显形）+ 卡片（标签 · 文字）+ 右侧控件（`{}` 变量、`发`/`填`、`×` 删除，悬停或聚焦才显形）**；
+  静态只看得到「标签 + 文字」，扫列表是一列干净的按钮；
+- **标签居中、可留空**：留空 = 用文字开头（最多 8 字，变量显示成名字，如 `解释：{{选中}}` → 「解释：选中」）；标签框会按内容变宽（最多 34%），上限 12 字；
+- 两个输入框常态有 1px 描边（悬停 / 聚焦加深），看得出能直接改；文字上限 500 字（输入框本身也截断，不会写到超限才报错）；
 - 操作说明在标题栏的悬停提示里，不再常驻占一行；
 - **显示选项**（位置 / 按钮大小 / 模型图标 / 菜单提示 / 跨会话兜底）合并成**一行紧凑控件**，收在页脚左边的「显示选项 ▾」里，默认收起；
-- 按住 `⠿` 拖动排序，拖到另一侧的分区就换区（插到目标行前、或该区末尾）；
+- 按住 `⠿` 拖动排序，拖到另一侧的分区就换区（插到目标行前、或该区末尾）；行内 `↑` `↓` 也能同区换位，`移到左侧 / 移到右侧` 换区；
 - 改「发送 / 填入」**不会**换区——位置和动作是两件事；
-- 每个区行列表的下方有「＋ 新按钮」（左对齐文字按钮，hover 才出浅底）；
-- 改完点「保存」，或者点面板外面直接关掉（不保存）；保存失败的原因显示在底部常驻页脚，不会被滚动藏掉。
+- 每个区行列表的下方有「＋ 新按钮」（左对齐文字按钮，hover 才出浅底）；旁边「示例 ▾」见上一节；
+- 改完点「保存」；有未保存的改动时页脚会写「未保存的修改」，保存成功先闪「已保存」再关面板；
+- 关闭走 **× / 取消 / Esc**（点面板外面的空白**不再关闭**——这是可拖动、非模态的浮层，避免改一半全丢）；
+  有未保存改动时第一次按 Esc 只提示「再按 Esc 放弃修改」，再按才真的放弃。保存失败的原因显示在页脚，不会被滚动藏掉。
 
 **拖动面板**：按住标题栏可以拖到任意位置（位置记在浏览器 localStorage），双击标题栏复位；拖过之后会出现 `⟲` 复位按钮，关掉面板再打开位置还在。
 
@@ -247,7 +251,7 @@ dsh plugin --profile <你的profile> add github:xinming-chenniang/dsh-button#v1.
 
 ### 模型只显示图标
 
-设置里有一个「模型只显示图标（实验）」开关，**默认开启**：打开后强制模型选择器收起成图标；关掉则交还给宿主自动判断（窄的时候仍可能自动收起）。
+「显示选项」里有一个 **「模型图标」** 开关（实验），**默认开启**：打开后强制模型选择器收起成图标；关掉则交还给宿主自动判断（窄的时候仍可能自动收起）。
 
 它依赖宿主的内部 CSS 变量，DSH 升级后可能失效。失效的表现是模型文字重新出现，不影响按钮功能。
 
@@ -327,6 +331,11 @@ C:\Users\<你>\.dsh\dsh-button\buttons.json
 
 ### 从旧版本升级
 
+从 **1.5.0** 升级（1.5.1 未发布，`main` 上已有的改动）：配置零改动，纯客户端（热载即生效），不需要重启。
+默认「继续」菜单里删掉了「这按钮怎么用」（只留「生成选项」）；菜单按钮的三角改成朝上 `▴`；
+设置面板的行改成「拖柄在卡片外、标签居中、`{}`/`发填`/`×` 在卡片右侧且悬停才显」；
+示例改到空态引导 + 每区「示例 ▾」；变量菜单三组各自成行；输入框有描边、标签上限 12 字 / 文字 500 字在前端截断。
+
 从 **1.4.x** 升级：配置零改动。默认按钮会换成新的一套（重发 / 继续 / 讨论 / 解释 / 总结）——
 想留着旧的那几条，先把 `$DSH_HOME/dsh-button/buttons.json` 备份一份再装。
 **安装 1.5.0 后要重启 DSH**（宿主半部的工具描述与路由 `proposals` 字段变了），之后「预判 / 澄清」才用得上。
@@ -367,7 +376,7 @@ C:\Users\<你>\.dsh\dsh-button\buttons.json
 
 ```powershell
 npm test
-# 148/148
+# 150/150
 ```
 
 主要文件：
@@ -390,7 +399,8 @@ npm test
 
 ## 变更
 
-看 [CHANGELOG.md](CHANGELOG.md)。npm `latest` 与 GitHub Release 都是 **1.5.0**（预判 / 澄清 + 可点候选芯片 + 预设改成能力示例）。
+看 [CHANGELOG.md](CHANGELOG.md)。npm `latest` 与 GitHub Release 都是 **1.5.0**（预判 / 澄清 + 可点候选芯片 + 预设改成能力示例）；
+这份 README 描述的 `main` 比 1.5.0 多一版未发布的 **1.5.1**（预设示例摆法、深色下拉修复、设置面板行布局与可用性 P1–P5、继续菜单精简）。
 
 问题反馈：[GitHub Issues](https://github.com/xinming-chenniang/dsh-button/issues)。MIT License。
 
@@ -398,4 +408,4 @@ npm test
 
 > If it helps, a ⭐ star is appreciated. Bugs and requests: [open an issue](https://github.com/xinming-chenniang/dsh-button/issues) or email xinming-chenniang@qq.com.
 
-`dsh-button` adds a row of text actions to the DSH composer. Each button sends a preset message or inserts it at the caret without sending; text can read the live session through variables ({{selection}}, {{last-user}}, {{last-answer}}…) and quote-block variables ({{quote-selection}}, {{quote-last-user}}, {{quote-last-answer}}) turn the read text into a Markdown blockquote. Ctrl/Cmd-click an insert button to send it instead. Buttons can sit on the left or right side, have a fixed look per mode (tint for send, outline for insert), and up to 40 are supported — beyond 6 per side the rest go into a searchable "⋯ All actions" panel. Order, placement, size, and panel position are editable from the ⋮ settings panel; nothing else runs.
+`dsh-button` adds a row of text actions to the DSH composer. Each button sends a preset message or inserts it at the caret without sending; text can read the live session through variables ({{selection}}, {{last-user}}, {{last-answer}}…) and quote-block variables ({{quote-selection}}, {{quote-last-user}}, {{quote-last-answer}}) turn the read text into a Markdown blockquote. A button can be a menu whose options the agent writes per session (it opens upward, caret ▴), or ask you to fill {{name}} slots — with optional clickable candidates ({{name|A|B}}). Ctrl/Cmd-click an insert button to send it instead. Buttons can sit left or right of the input, have a fixed look per mode (tint for send, outline for insert), and up to 40 are supported — beyond 6 per side the rest go into a searchable "⋯ All actions" panel. Order, placement, size and panel position are editable from the ⋮ settings panel (unsaved edits are tracked; Esc closes, first Esc warns).

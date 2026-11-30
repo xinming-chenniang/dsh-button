@@ -2343,12 +2343,15 @@ test('预设按钮模板：五个能力示例（继续/澄清/选项按钮/组�
   const group = PRESET_TEMPLATES.find((preset) => preset.key === 'group')
   assert.equal(group.button.kind, 'menu', '组按钮是菜单按钮')
   assert.deepEqual(group.button.items.map((item) => item.label), ['选项一', '选项二'], '组按钮自带两个占位选项')
-  assert.equal(group.button.text, '', '主按钮不发送固定文字（只弹面板）')
-  assert.match(group.button.fill ?? '', /\{\{几个选项\|/, '主按钮同时弹填参面板（fill 带候选胶囊）')
-  assert.match(group.button.fill ?? '', /shared/, '面板里让 agent 写共享选项')
+  assert.equal(group.button.text, '', '主按钮不发送固定文字')
+  assert.match(group.button.fill ?? '', /使用说明/, '主按钮把使用说明填进输入框')
+  assert.equal(group.button.fill?.includes('{{') ?? false, false, '使用说明不带占位符，填入即可读')
+  assert.equal(group.button.mode, 'insert', '主按钮是填入（不发送）')
   for (const item of group.button.items) {
-    assert.match(item.text, /\{\{几个选项\|/, '占位选项点开的是填参面板')
-    assert.match(item.text, /shared/, '占位选项让 agent 写共享选项')
+    assert.match(item.text, /\{\{选项清单}}/, '占位选项只有一个「清单」字段，数量由条目数决定')
+    assert.match(item.text, /逐行|分隔符|；/, '说明清楚多个选项怎么分隔')
+    assert.match(item.text, /shared/, '选项让 agent 写共享选项')
+    assert.match(item.text, /校验/, '提示用工具写入（带校验），不直接改文件')
   }
   const explain = PRESET_TEMPLATES.find((preset) => preset.key === 'explain')
   assert.equal(explain.button.source, 'selection', '解释示例读选区')
@@ -3708,6 +3711,42 @@ test('菜单按钮带 fill：点主按钮既发「继续」又弹填参面板，
     const sent = calls.filter((call) => call[0] === 'setDraft').pop()
     assert.ok(String(sent?.[1]).includes('测试清单'), '提交后把填好的配置指令发出去')
     assert.ok(String(sent?.[1]).includes('2'), '候选胶囊的值也替换进去')
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})
+
+test('菜单按钮带 fill（无占位符）：点主按钮把使用说明填进输入框，不发送也不弹面板', async () => {
+  const plugin = await loadPlugin()
+  const calls = []
+  const ctx = makeCtx({ calls, insert: { caret: [0, 0], draftRev: 1 } })
+  const prevFetch = globalThis.fetch
+  const USAGE = '「组按钮」使用说明：点主按钮填入这段，点选项可以配置。'
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      buttons: [{
+        label: '组按钮',
+        text: '',
+        mode: 'insert',
+        kind: 'menu',
+        fill: USAGE,
+        items: [{ label: '选项一', text: '配置 {{选项清单}}' }],
+      }],
+    }),
+  })
+  try {
+    plugin.apply(ctx)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const mounted = mountDock(ctx)
+    findAllWithClassToken(mounted.tree, 'dsh-custom-menu')[0].props.onClick()
+    const inserted = calls.find((call) => call[0] === 'insertText')
+    assert.ok(inserted, '主按钮把说明填进输入框')
+    assert.equal(inserted[1], USAGE, '填的是 fill 那段说明')
+    assert.equal(calls.some((call) => call[0] === 'submit'), false, '不发送')
+    assert.equal(findByClass(mounted.tree, 'dsh-fill-panel'), null, '不弹填参面板')
   } finally {
     globalThis.fetch = prevFetch
   }

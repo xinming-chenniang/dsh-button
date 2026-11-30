@@ -2343,7 +2343,7 @@ test('预设按钮模板：五个能力示例（继续/澄清/选项按钮/组�
   const group = PRESET_TEMPLATES.find((preset) => preset.key === 'group')
   assert.equal(group.button.kind, 'menu', '组按钮是菜单按钮')
   assert.deepEqual(group.button.items.map((item) => item.label), ['选项一', '选项二'], '组按钮自带两个占位选项')
-  assert.equal(group.button.text, '继续', '主按钮发送的文字是「继续」')
+  assert.equal(group.button.text, '', '主按钮不发送固定文字（只弹面板）')
   assert.match(group.button.fill ?? '', /\{\{几个选项\|/, '主按钮同时弹填参面板（fill 带候选胶囊）')
   assert.match(group.button.fill ?? '', /shared/, '面板里让 agent 写共享选项')
   for (const item of group.button.items) {
@@ -3697,8 +3697,7 @@ test('菜单按钮带 fill：点主按钮既发「继续」又弹填参面板，
     const mounted = mountDock(ctx)
     findAllWithClassToken(mounted.tree, 'dsh-custom-menu')[0].props.onClick()
     // 主按钮照常发「继续」
-    assert.ok(calls.some((call) => call[0] === 'setDraft' && call[1] === '继续'), '主按钮发送「继续」')
-    assert.ok(calls.some((call) => call[0] === 'submit'), '主按钮照常提交')
+    assert.deepEqual(calls, [], '主按钮不直接发消息，只弹面板')
     // 同时又弹出填参面板
     assert.ok(findByClass(mounted.tree, 'dsh-fill-panel'), '主按钮同时弹出填参面板')
     const inputs = findAllByClass(mounted.tree, 'dsh-fill-input')

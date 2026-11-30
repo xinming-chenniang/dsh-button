@@ -2376,6 +2376,8 @@ test('示例摆法：空态四颗胶囊（B），有按钮后收进「＋ 新按
     findAllByClass(mounted.tree, 'dsh-empty-preset')[3].props.onClick() // 添加「解释」
     await tick()
     assert.equal(findAllByClass(mounted.tree, 'dsh-custom-row').length, 1, '「解释」进了列表')
+    assert.match(String(findByClass(mounted.tree, 'dsh-editor-toast').children[0]), /已加到输入框左侧/, '提示落到哪一侧')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-row-wrap-flash').length, 1, '新加的那行高亮')
     assert.equal(findByClass(mounted.tree, 'dsh-empty-presets'), null, '有按钮后引导块收起')
 
     // 有按钮后：示例收进每区「＋ 新按钮」旁的下拉（C），不再占独立板块
@@ -3548,10 +3550,10 @@ test('可发现性：编辑器「＋ 变量」插入 {{名字}}，并提示这�
 
     findAllByClass(mounted.tree, 'dsh-add-var')[target].props.onClick()
     findAllByClass(mounted.tree, 'dsh-var-chip').find((chip) => chip.props['data-var'] === 'custom').props.onClick()
-    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-text-input')[target].props.value, '总结这一轮{{选中}}{{变量}}')
+    assert.equal(findAllByClass(mounted.tree, 'dsh-custom-text-input')[target].props.value, '总结这一轮{{选中}}{{自定义名}}')
     const hint = findAllByClass(mounted.tree, 'dsh-add-var')[target]
     assert.equal(hint.children.join(''), '{1}', '{} 按钮显示「问我」变量个数')
-    assert.match(String(hint.props.title), /变量/, '悬停写出变量名')
+    assert.match(String(hint.props.title), /自定义名/, '悬停写出变量名')
   } finally {
     globalThis.fetch = prevFetch
   }

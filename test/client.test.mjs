@@ -2343,7 +2343,9 @@ test('预设按钮模板：五个能力示例（继续/澄清/选项按钮/组�
   const group = PRESET_TEMPLATES.find((preset) => preset.key === 'group')
   assert.equal(group.button.kind, 'menu', '组按钮是菜单按钮')
   assert.deepEqual(group.button.items.map((item) => item.label), ['选项一', '选项二'], '组按钮自带两个占位选项')
-  assert.equal(group.button.text, '继续', '主按钮直接发「继续」，不弹面板')
+  assert.equal(group.button.text, '继续', '主按钮发送的文字是「继续」')
+  assert.match(group.button.fill ?? '', /\{\{几个选项\|/, '主按钮同时弹填参面板（fill 带候选胶囊）')
+  assert.match(group.button.fill ?? '', /shared/, '面板里让 agent 写共享选项')
   for (const item of group.button.items) {
     assert.match(item.text, /\{\{几个选项\|/, '占位选项点开的是填参面板')
     assert.match(item.text, /shared/, '占位选项让 agent 写共享选项')
@@ -3667,5 +3669,47 @@ test('设置面板：字数上限前移、Esc 先提示再关、遮罩不再误�
     globalThis.fetch = prevFetch
     if (prevDocument === undefined) delete globalThis.document
     else globalThis.document = prevDocument
+  }
+})
+
+test('菜单按钮带 fill：点主按钮既发「继续」又弹填参面板，提交后发配置指令', async () => {
+  const plugin = await loadPlugin()
+  const calls = []
+  const ctx = makeCtx({ calls })
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      buttons: [{
+        label: '组按钮',
+        text: '继续',
+        kind: 'menu',
+        fill: '配置组按钮：{{几个选项|2|3}} 个，清单 {{选项清单}}',
+        items: [{ label: '选项一', text: '配置组按钮：{{几个选项|2|3}} 个，清单 {{选项清单}}' }],
+      }],
+    }),
+  })
+  try {
+    plugin.apply(ctx)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const mounted = mountDock(ctx)
+    findAllWithClassToken(mounted.tree, 'dsh-custom-menu')[0].props.onClick()
+    // 主按钮照常发「继续」
+    assert.ok(calls.some((call) => call[0] === 'setDraft' && call[1] === '继续'), '主按钮发送「继续」')
+    assert.ok(calls.some((call) => call[0] === 'submit'), '主按钮照常提交')
+    // 同时又弹出填参面板
+    assert.ok(findByClass(mounted.tree, 'dsh-fill-panel'), '主按钮同时弹出填参面板')
+    const inputs = findAllByClass(mounted.tree, 'dsh-fill-input')
+    assert.deepEqual(inputs.map((input) => input.props['data-placeholder-name']), ['几个选项', '选项清单'], '面板字段按出现顺序：先候选后自由文本')
+    inputs[1].props.onChange({ target: { value: '测试清单' } })
+    findAllWithClassToken(mounted.tree, 'dsh-fill-chip')[0].props.onClick() // 选第一个候选
+    findByClass(mounted.tree, 'dsh-fill-ok').props.onClick()
+    const sent = calls.filter((call) => call[0] === 'setDraft').pop()
+    assert.ok(String(sent?.[1]).includes('测试清单'), '提交后把填好的配置指令发出去')
+    assert.ok(String(sent?.[1]).includes('2'), '候选胶囊的值也替换进去')
+  } finally {
+    globalThis.fetch = prevFetch
   }
 })

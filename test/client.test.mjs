@@ -2343,10 +2343,11 @@ test('预设按钮模板：五个能力示例（继续/澄清/选项按钮/组�
   const group = PRESET_TEMPLATES.find((preset) => preset.key === 'group')
   assert.equal(group.button.kind, 'menu', '组按钮是菜单按钮')
   assert.deepEqual(group.button.items.map((item) => item.label), ['选项一', '选项二'], '组按钮自带两个占位选项')
-  assert.match(group.button.text, /set_options/, '组按钮点一下会让 agent 用 set_options 配选项')
-  assert.match(group.button.text, /shared/, '组按钮让 agent 写共享选项（不按会话各存）')
-  assert.match(group.button.text, /\{\{几个选项\|[^}]+}}/, '组按钮弹的是填参面板（带候选芯片）')
-  assert.deepEqual(group.button.items.map((item) => item.text), [group.button.text, group.button.text], '占位选项和主按钮发的是同一段文字（点哪个都一样）')
+  assert.equal(group.button.text, '继续', '主按钮直接发「继续」，不弹面板')
+  for (const item of group.button.items) {
+    assert.match(item.text, /\{\{几个选项\|/, '占位选项点开的是填参面板')
+    assert.match(item.text, /shared/, '占位选项让 agent 写共享选项')
+  }
   const explain = PRESET_TEMPLATES.find((preset) => preset.key === 'explain')
   assert.equal(explain.button.source, 'selection', '解释示例读选区')
   assert.equal(explain.button.mode, 'send', '解释示例是直接发送')

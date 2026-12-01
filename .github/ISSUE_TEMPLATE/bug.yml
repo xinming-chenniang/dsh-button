@@ -1,0 +1,106 @@
+name: Bug 报告
+description: 按钮没出现 / 点了没反应 / 发出去的内容不对 / 设置面板打不开
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **先花 30 秒排除三种最常见的情况**（这三条能解决大半报告）：
+
+        1. **装完或升级后重启过 DSH 吗？** 客户端半部（`lib/client.js`）刷新页面就生效，**宿主半部必须重启**——没重启会出现「按钮能显示但点不动 / 保存报旧上限」。
+        2. **刷新页面（`Ctrl+R`）看过吗？** 只改过客户端配置时，旧页面会一直用旧 props。
+        3. **装的是 npm 版还是 `main`？** 从 GitHub 装没钉 `#vX.Y.Z` 的话，你跑的可能不是一个已发布的版本。
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 一句话说清现象；越具体越好（「撤销按钮点了没反应」优于「按钮坏了」）。
+      placeholder: 点「解释」按钮，输入框里只出现「解释：」，没有带选中内容。
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      description: 从打开 DSH 开始，一步一行。能稳定复现的步骤比录屏更有用。
+      placeholder: |
+        1. 选中聊天里的一段回答
+        2. 点左侧「解释」按钮
+        3. 输入框只填入「解释：」，选中内容没带过来
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望 vs 实际
+      placeholder: |
+        期望：填入「解释：<选中的那段话>」
+        实际：只填入「解释：」
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: dsh-button 版本
+      description: '`~/.dsh/profiles/<你的 profile>/node_modules/dsh-button/package.json` 里的 `version`，或 `npm ls dsh-button` 的输出。'
+      placeholder: 1.5.3
+    validations:
+      required: true
+
+  - type: input
+    id: dsh
+    attributes:
+      label: DSH 版本 + profile 名
+      description: DSH 里「关于 / 版本」显示的那串；profile 名就是你 `~/.dsh/profiles/` 下的目录名（常见 `desktop`）。
+      placeholder: 0.2.3-alpha.x / desktop
+    validations:
+      required: true
+
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: 运行形态
+      options:
+        - DSH 桌面端
+        - dsh web（浏览器打开）
+        - 从 GitHub 装的 main 分支
+        - 其他 / 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: 按钮是怎么配的
+      description: 默认按钮还是自己改过？出问题的是哪一条（标签）、方式（发送 / 填入）、是不是菜单按钮（带 ▴）？设置面板截图也可以拖进来。
+      placeholder: |
+        按钮：「解释」，方式=发送，位置=左，非菜单
+        改过：上次把它的文字从「解释：{{选中}}」改成了「解释：」，然后点了保存
+    validations:
+      required: true
+
+  - type: textarea
+    id: errors
+    attributes:
+      label: 报错原文
+      description: 页面上的红字 / 浏览器控制台（F12 → Console）/ DSH 日志里的原文，**原样粘贴，不要转述**。
+      render: text
+      placeholder: 把你的报错贴在这里（没有就写「无」）
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: 已经试过的
+      options:
+        - label: 重启过 DSH（不只是刷新页面）
+        - label: 刷新过页面 / 换过主题 / 换过浏览器
+        - label: 这个问题只在某个会话里出现（换会话就正常）
+        - label: 我确认里面没有 token / 授权码 / 私人聊天原文
+          required: true

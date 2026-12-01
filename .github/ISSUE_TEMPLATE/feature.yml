@@ -1,0 +1,58 @@
+name: 功能建议
+description: 想要新的按钮能力、新的变量、新的交互
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个插件的取舍是「**输入框旁边只放固定动作**」，不是做一个通用工作流平台（见 README「什么时候该用、什么时候别用」）。
+        所以最有用的建议是：**说清你现在用什么笨办法绕过它**，比描述理想形态更能决定做不做。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决的问题
+      description: 现在遇到的具体场景 + 你现在的替代办法。
+      placeholder: |
+        我每周要把同一段周报模板填一遍。现在的办法是把模板存在记事本里，手动复制过来。
+        想让按钮点一下就把模板填进草稿，并且自动带上今天的日期。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你期望的交互（可选）
+      description: 点到哪、发生什么、界面上能看到什么。写不出交互也没关系，问题本身够了。
+      placeholder: 点「周报」→ 草稿里是模板 + 今天日期；我不改就直接发。
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 这属于哪一类
+      options:
+        - 新变量（点按钮时现读会话，如选中 / 上一条 / 草稿）
+        - 新动作（发送 / 填入之外的行为）
+        - 设置面板的交互或可发现性
+        - 外观 / 主题 / 布局
+        - 与其他插件或 DSH 版本的兼容
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: 你现在怎么绕过
+      description: 手动复制？换个插件？不用？—— 没有替代办法的需求通常优先级更高。
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: offer
+    attributes:
+      label: 参与意愿
+      options:
+        - label: 我愿意提 PR（可以用 agent 代写，但请按 CONTRIBUTING 附上验证三段）
+        - label: 我只想提需求，实现交给作者

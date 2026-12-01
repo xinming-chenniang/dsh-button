@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安装 / 升级 / 卸载
+    url: https://github.com/xinming-chenniang/dsh-button/blob/main/README.md#安装
+    about: 装不上、升级后没变化、要不要重启 —— 先看 README「安装」一节（含钉版本与重启说明）。
+  - name: 使用说明与已知限制
+    url: https://github.com/xinming-chenniang/dsh-button/blob/main/README.md
+    about: 按钮怎么配、变量有哪些、菜单按钮怎么用、什么场景不该用它。
+  - name: 疑似安全问题
+    url: mailto:xinming-chenniang@qq.com
+    about: 疑似安全漏洞（越权、注入、凭据泄露）请发邮件，不要开公开 issue。

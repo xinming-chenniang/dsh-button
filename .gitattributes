@@ -1,0 +1,9 @@
+# 换行符约定：仓库内容与检出文件都保持 LF。
+# 本机 core.autocrlf=true 会把检出转成 CRLF，导致「只改一行、整文件都在 diff 里」，
+# 以及每次 commit 都打「LF will be replaced by CRLF」的警告（2026-12-02 实测）。
+* text=auto eol=lf
+
+# 二进制，禁止任何换行转换
+*.png binary
+*.jpg binary
+*.tgz binary

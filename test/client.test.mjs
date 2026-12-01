@@ -1935,6 +1935,46 @@ test('菜单按钮：有悬停时「点击 = 发继续」；触屏没有 hover �
   }
 })
 
+test('菜单按钮：点击发的是这条按钮自己的文字（空才回落「继续」）', async () => {
+  const plugin = await loadPlugin()
+  const calls = []
+  const ctx = makeCtx({ calls })
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      buttons: [
+        { label: '继续', text: '', mode: 'send', kind: 'menu', side: 'right', items: [{ label: 'A', text: 'a' }] },
+        { label: '收尾', text: '收尾', mode: 'send', kind: 'menu', side: 'right', items: [{ label: 'B', text: 'b' }] },
+      ],
+      hidden: ['continue'],
+      presets: {},
+    }),
+  })
+  const ev = { currentTarget: { getBoundingClientRect: () => ({ left: 500, top: 600, width: 80, height: 28 }) } }
+  try {
+    plugin.apply(ctx)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const mounted = mountDock(ctx)
+    const menus = findAllByClass(mounted.tree, 'dsh-custom-menu')
+    assert.equal(menus.length, 2, '两条菜单都渲染出来')
+    const sent = () => calls.filter((call) => call[0] !== 'for')
+
+    // 文字为「收尾」的菜单：点击发「收尾」，不再发「继续」（2026-12-01 用户报的错）
+    menus[1].props.onClick(ev)
+    assert.deepEqual(sent(), [['setDraft', '收尾'], ['submit']], `实际调用：${JSON.stringify(calls)}`)
+    assert.equal(findByClass(mounted.tree, 'dsh-menu-panel'), null, '有悬停时点击不展开')
+
+    // 文字为空的菜单（默认「继续」）：仍然发「继续」
+    menus[0].props.onClick(ev)
+    assert.deepEqual(sent(), [['setDraft', '收尾'], ['submit'], ['setDraft', '继续'], ['submit']], `实际调用：${JSON.stringify(calls)}`)
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})
+
 test('菜单按钮：鼠标悬停即展开，移开后延迟收起（移进叠里则取消）', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx({ calls: [] })

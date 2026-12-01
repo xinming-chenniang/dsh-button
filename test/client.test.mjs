@@ -1975,6 +1975,38 @@ test('菜单按钮：点击发的是这条按钮自己的文字（空才回落�
   }
 })
 
+test('菜单按钮：点「填入」时点击只填入，不发送（方式跟按钮自己的配置走）', async () => {
+  const plugin = await loadPlugin()
+  const calls = []
+  const ctx = makeCtx({ calls, insert: { caret: [0, 0], draftRev: 2 } })
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      buttons: [{ label: '收尾', text: '收尾', mode: 'insert', kind: 'menu', side: 'right', items: [{ label: 'B', text: 'b' }] }],
+      hidden: ['continue'],
+      presets: {},
+    }),
+  })
+  const ev = { currentTarget: { getBoundingClientRect: () => ({ left: 500, top: 600, width: 80, height: 28 }) } }
+  try {
+    plugin.apply(ctx)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const mounted = mountDock(ctx)
+    const menu = findByClass(mounted.tree, 'dsh-custom-menu')
+    assert.ok(menu, '菜单渲染出来了')
+    menu.props.onClick(ev)
+    assert.deepEqual(calls.filter((call) => call[0] !== 'for'), [
+      ['insertText', '收尾', { start: 0, end: 0, draftRev: 2 }],
+      ['focus'],
+    ], `「填入」的菜单点一下只填入，不 submit：${JSON.stringify(calls)}`)
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})
+
 test('菜单按钮：鼠标悬停即展开，移开后延迟收起（移进叠里则取消）', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx({ calls: [] })

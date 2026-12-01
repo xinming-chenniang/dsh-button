@@ -714,7 +714,16 @@ test('工具：list 读默认值；add / remove / save 与界面同一条路径'
     assert.equal(added.buttons.length, DEFAULT_BUTTONS.length + 1)
     assert.equal(added.added.label, '跑测试')
     assert.equal(loadConfig(file).buttons.at(-1).label, '跑测试')
-    assert.equal(loadConfig(file).buttons.at(-1).mode, 'send', '省略 mode = send')
+    assert.equal(loadConfig(file).buttons.at(-1).mode, 'insert',
+      '工具写入的条目一律降级为 insert（安全审计 F-1：agent 写的字不许点一下就发出去）')
+    assert.equal(loadConfig(file).buttons.at(-1).origin, 'agent', '工具写入的条目要标 origin: agent')
+
+    // 对照：设置面板走 validateConfig（不经工具）—— 省略 mode 仍是 send，且不带 origin 字段。
+    // 这条守住「安全修复只约束 agent 写入，不改变用户手写按钮的既有行为」。
+    const viaPanel = validateConfig({ buttons: [{ label: '面板写的', text: 'x' }], hidden: [], presets: {} })
+    assert.equal(viaPanel.ok, true)
+    assert.equal(viaPanel.buttons[0].mode, 'send', '面板写入的条目省略 mode 仍是 send')
+    assert.equal(viaPanel.buttons[0].origin, undefined, '面板写入的条目不新增 origin 字段（旧形状不变）')
 
     // add 非法：缺文字 → 报错且不改文件
     const before = readFileSync(file, 'utf8')

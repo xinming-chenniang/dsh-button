@@ -3874,10 +3874,8 @@ test('工作区：路径归一、按钮适用范围、配置归一', async () =>
   const cfg = normalizeConfig({
     buttons: [{ label: 'A', text: 'a', workspaces: ['D:\\dsh\\'] }],
     hidden: ['continue'],
-    workspaces: { 'D:\\dsh\\': { presentation: 'menu', menuLabel: '动作' } },
   })
   assert.deepEqual(cfg.buttons[0].workspaces, ['d:/dsh'])
-  assert.deepEqual(cfg.workspaces, { 'd:/dsh': { presentation: 'menu', menuLabel: '动作' } })
 })
 
 test('按工作区显示按钮：只显示全局 + 当前工作区绑定的按钮', async () => {
@@ -3913,53 +3911,7 @@ test('按工作区显示按钮：只显示全局 + 当前工作区绑定的按�
   }
 })
 
-test('按工作区呈现：menu 把该工作区普通按钮收进一颗上拉菜单，点了仍执行原按钮', async () => {
-  const plugin = await loadPlugin()
-  const calls = []
-  const ctx = makeCtx({
-    calls,
-    byId: { 'session-test': { retainedBy: { mainView: 1 }, cwd: 'D:\\dsh' } },
-    workspaces: [{ workspaceId: 'ws1', path: 'D:\\dsh', title: 'dsh', sessionIds: ['session-test'] }],
-  })
-  const prevFetch = globalThis.fetch
-  globalThis.fetch = async () => ({
-    ok: true, status: 200,
-    json: async () => ({
-      ok: true, hidden: ['continue'], presets: {},
-      workspaces: { 'D:/dsh': { presentation: 'menu', menuLabel: '动作' } },
-      buttons: [
-        { label: '继续', text: '继续', kind: 'menu', items: [{ label: '共享', text: 's' }] },
-        { label: '甲', text: '发甲' },
-        { label: '乙', text: '发乙' },
-        { label: '别处', text: '别', workspaces: ['D:/别处'] },
-      ],
-    }),
-  })
-  try {
-    plugin.apply(ctx)
-    await tick()
-    const mounted = mountDock(ctx)
-    assert.equal(actionByLabel(mounted.tree, '甲'), null, '普通按钮收进上拉菜单')
-    assert.equal(actionByLabel(mounted.tree, '乙'), null)
-    assert.equal(actionByLabel(mounted.tree, '别处'), null, '别的工作区的按钮不参与')
-    assert.ok(
-      findAllByClass(mounted.tree, 'dsh-custom-menu').some((node) => String(node.props['aria-label'] ?? '').startsWith('继续')),
-      '菜单按钮（继续）仍单独显示，不嵌套',
-    )
-    const trigger = findByClass(mounted.tree, 'dsh-workspace-menu-trigger')
-    assert.ok(trigger, '应当有一颗工作区上拉菜单按钮')
-    trigger.props.onClick({ currentTarget: { getBoundingClientRect: () => ({ left: 100, top: 400, width: 80, height: 28 }) } })
-    const items = findAllByClass(mounted.tree, 'dsh-menu-item')
-    assert.deepEqual(items.map((node) => node.props['aria-label']), ['甲', '乙'])
-    items[0].props.onClick({})
-    assert.ok(calls.some((call) => call[0] === 'setDraft' && call[1] === '发甲'), '选项执行的是原按钮文字')
-    assert.ok(calls.some((call) => call[0] === 'submit'))
-  } finally {
-    globalThis.fetch = prevFetch
-  }
-})
-
-test('设置：给工作区选上拉菜单并保存，按钮的工作区绑定不丢', async () => {
+test('设置：给按钮勾选工作区并保存，按钮绑定不丢', async () => {
   const plugin = await loadPlugin()
   const ctx = makeCtx({
     byId: { 'session-test': { retainedBy: { mainView: 1 }, cwd: 'D:\\dsh' } },
@@ -3998,16 +3950,12 @@ test('设置：给工作区选上拉菜单并保存，按钮的工作区绑定�
     assert.ok(select, '设置面板应有工作区下拉')
     assert.deepEqual(select.children.map((option) => option.props.value), ['', 'd:/dsh'])
     select.props.onChange({ target: { value: 'd:/dsh' } })
-    const presentation = findByClass(mounted.tree, 'dsh-workspace-presentation')
-    assert.equal(presentation.props.value, 'flat', '默认平铺')
-    presentation.props.onChange({ target: { value: 'menu' } })
-    const labelInput = findByClass(mounted.tree, 'dsh-workspace-menu-label')
-    assert.ok(labelInput, '选上拉菜单后可改菜单名')
-    labelInput.props.onChange({ target: { value: '动作' } })
+    assert.equal(findByClass(mounted.tree, 'dsh-workspace-presentation'), null, '不再提供按工作区切换呈现方式')
+    assert.equal(findByClass(mounted.tree, 'dsh-workspace-menu-label'), null, '不再提供上拉菜单名')
     findByClass(mounted.tree, 'dsh-custom-save').props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 20))
     assert.equal(requests.length, 1)
-    assert.deepEqual(requests[0].workspaces, { 'd:/dsh': { presentation: 'menu', menuLabel: '动作' } })
+    assert.equal('workspaces' in requests[0], false, '只写按钮的 workspaces，不再有顶层呈现配置')
     assert.deepEqual(requests[0].buttons.find((button) => button.label === '甲').workspaces, ['d:/dsh'], '按钮的工作区绑定原样带回')
     assert.deepEqual(requests[0].buttons.find((button) => button.label === '乙').workspaces, ['d:/dsh'], '行内勾选的工作区也存下来')
   } finally {

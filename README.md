@@ -347,12 +347,32 @@ C:\Users\<你>\.dsh\dsh-button\buttons.json
 | `source` | `static` / `last-user` / `last-assistant` / `draft` / `selection` / `session-title` / `model` / `time` | `static`（读配置里的 `text`） |
 | `style` | 已废弃：照收不报错，但不生效（外观按 `mode` 固定） | — |
 | `side` | `left` / `right` | 按 `mode` 派生（insert 左；send 右） |
+| `workspaces` | 工作区目录路径数组（如 `["D:/dsh"]`）；只在列出的工作区显示 | 省略 / `[]` = 所有工作区 |
 
 - 引用不是字段，而是文字里的变量：`{{引用选中}}` / `{{引用上一条}}` / `{{引用AI回答}}`（读到的原文写成 `> ` 引用块）。
 - 旧配置里的 `quote: true` / `mode: "quote"` **仍能读**：打开编辑器时会折算成上面的引用变量（`text` 作为引用块后面的提示），保存后不再写回 `quote` 字段。
 - 在设置里删空并保存，就是真的没有按钮，不会回退默认。
 - 路径可以用环境变量 `DSH_BUTTON_CONFIG` 改。
 - 旧的 `icon` 字段（只存在于未发布的开发分支）读入时会并进标签，保存后不再写回。
+
+### 按工作区配置（未发布）
+
+- 每条按钮的 `workspaces` 决定它在哪些工作区出现；工作区键用规范目录路径（斜杠 / 尾斜杠 / Windows 盘符与 UNC 大小写归一，`D:\dsh\` 与 `d:/dsh` 是同一个键）。
+- 顶层 `workspaces` 存每个工作区的呈现方式：
+
+```json
+{
+  "workspaces": {
+    "d:/dsh": { "presentation": "flat" },
+    "d:/开发项目": { "presentation": "menu", "menuLabel": "动作" }
+  }
+}
+```
+
+  `flat`（默认）= 平铺在动作条；`menu` = 把该工作区的**普通**按钮收进一颗上拉菜单（`menuLabel` 默认「动作」）。`kind: "menu"` 的按钮（如「继续」）仍单独显示，不嵌套。
+- 设置面板顶部有工作区下拉：选中后可切换该工作区的「平铺 / 上拉菜单」并改菜单名；在该工作区下新建的按钮默认只绑这个工作区。每行的「全部 / 工作区·N」可勾选/取消适用工作区。
+- 工具栏「继续」的下一步选项仍按**会话**存（`sessions[会话 id]`），与工作区配置相互独立。
+- 手工改完要重启 DSH；旧版本保存按钮时会丢掉不认识的 `workspaces` 字段，回退前先备份。
 
 ### 从旧版本升级
 

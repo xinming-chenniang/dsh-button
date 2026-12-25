@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { apply } from '../lib/index.js'
 import { apply as applyTools } from '../lib/tools.js'
-import { configPath, loadConfig, saveConfig, validateConfig, validateHidden, validatePresets, runButtonsAction, MAX_BUTTONS, MAX_LABEL, MAX_MENU_ITEMS, PRESET_IDS, DEFAULT_BUTTONS, DEFAULT_PRESETS } from '../lib/buttons.js'
+import { configPath, loadConfig, saveConfig, validateConfig, validateHidden, validatePresets, runButtonsAction, normalizeWorkspacePath, MAX_BUTTONS, MAX_LABEL, MAX_MENU_ITEMS, PRESET_IDS, DEFAULT_BUTTONS, DEFAULT_PRESETS } from '../lib/buttons.js'
 
 const ROUTE = '/api/dsh-button/buttons'
 
@@ -863,5 +863,65 @@ test('set_options：shared:true 写共享选项（所有会话共用），不按
     const saved = loadConfig(file)
     assert.deepEqual(saved.buttons[0].items.map((item) => item.label), ['甲', '乙'])
     delete process.env.DSH_SESSION_ID
+  })
+})
+
+test('工作区：路径归一，validateConfig 接受按钮绑定与呈现配置、拒绝非法值', () => {
+  assert.equal(normalizeWorkspacePath('D:\\dsh\\'), 'd:/dsh')
+  assert.equal(normalizeWorkspacePath('d:/dsh/'), 'd:/dsh')
+  assert.equal(normalizeWorkspacePath('\\\\Server\\Share\\'), '//server/share')
+  assert.equal(normalizeWorkspacePath('/home/Me/Proj/'), '/home/Me/Proj')
+  const ok = validateConfig({
+    buttons: [{ label: 'A', text: 'a', workspaces: ['D:\\dsh\\', 'D:/dsh'] }],
+    workspaces: { 'D:\\dsh\\': { presentation: 'menu', menuLabel: '动作' } },
+  })
+  assert.equal(ok.ok, true)
+  assert.deepEqual(ok.buttons[0].workspaces, ['d:/dsh'], '去重 + 归一')
+  assert.deepEqual(ok.workspaces, { 'd:/dsh': { presentation: 'menu', menuLabel: '动作' } })
+  assert.equal(validateConfig({ buttons: [{ label: 'A', text: 'a', workspaces: 'D:/dsh' }] }).ok, false, 'workspaces 必须是数组')
+  assert.equal(validateConfig({ buttons: [{ label: 'A', text: 'a', workspaces: [''] }] }).ok, false, '空路径拒绝')
+  assert.equal(validateConfig({ buttons: [{ label: 'A', text: 'a' }], workspaces: { 'D:/dsh': { presentation: 'grid' } } }).ok, false, '未知呈现方式拒绝')
+  assert.equal(validateConfig({ buttons: [{ label: 'A', text: 'a' }], workspaces: { 'D:/dsh': { presentation: 'menu', menuLabel: 'x'.repeat(20) } } }).ok, false, '菜单名超长拒绝')
+  assert.equal(validateConfig({ buttons: [{ label: 'A', text: 'a' }], workspaces: [] }).ok, false, 'workspaces 顶层必须是对象')
+})
+
+test('工作区：保存/读回保留，旧调用方只改按钮时不清空工作区配置', async () => {
+  await withConfigFile(async ({ file }) => {
+    const buttons = [{ label: 'A', text: 'a', workspaces: ['d:/dsh'] }]
+    const prefs = { 'd:/dsh': { presentation: 'menu', menuLabel: '动作' } }
+    const saved = saveConfig(buttons, ['continue'], DEFAULT_PRESETS, file, undefined, prefs)
+    assert.equal(saved.ok, true)
+    let loaded = loadConfig(file)
+    assert.deepEqual(loaded.buttons[0].workspaces, ['d:/dsh'])
+    assert.deepEqual(loaded.workspaces, prefs)
+    // 旧调用方（不传 workspaces）保存按钮：盘上的工作区配置必须保留
+    const again = saveConfig([{ label: 'B', text: 'b' }], ['continue'], DEFAULT_PRESETS, file)
+    assert.equal(again.ok, true)
+    loaded = loadConfig(file)
+    assert.deepEqual(loaded.buttons.map((item) => item.label), ['B'])
+    assert.deepEqual(loaded.workspaces, prefs)
+  })
+})
+
+test('工作区：工具 add / set_options / save 都保留并返回工作区配置', async () => {
+  await withConfigFile(async ({ file }) => {
+    const added = runButtonsAction({ action: 'add', button: { label: '只dsh', text: 'a', workspaces: ['D:/dsh'] } }, { file })
+    assert.equal(added.ok, true)
+    assert.deepEqual(added.buttons.at(-1).workspaces, ['d:/dsh'])
+    const menu = runButtonsAction({ action: 'add', button: { label: '菜单A', text: '继续', items: [{ label: '下一步', text: 'go' }], workspaces: ['D:/dsh'] } }, { file })
+    assert.equal(menu.ok, true)
+    const options = runButtonsAction({ action: 'set_options', label: '菜单A', shared: true, items: [{ label: '甲', text: '甲' }] }, { file })
+    assert.equal(options.ok, true)
+    assert.deepEqual(options.updated.workspaces, ['d:/dsh'], 'set_options 不丢按钮的工作区绑定')
+    const saved = runButtonsAction({
+      action: 'save',
+      buttons: options.buttons,
+      workspaces: { 'D:/dsh': { presentation: 'menu', menuLabel: '动作' } },
+    }, { file })
+    assert.equal(saved.ok, true)
+    assert.deepEqual(saved.workspaces, { 'd:/dsh': { presentation: 'menu', menuLabel: '动作' } })
+    const listed = runButtonsAction({ action: 'list' }, { file })
+    assert.deepEqual(listed.workspaces, { 'd:/dsh': { presentation: 'menu', menuLabel: '动作' } })
+    assert.ok(listed.buttons.some((item) => item.label === '只dsh' && item.workspaces?.[0] === 'd:/dsh'))
   })
 })

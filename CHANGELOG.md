@@ -2,6 +2,12 @@
 
 > 按版本记录"改了什么、为什么、怎么验证的"。更早的逐版记录在 README 顶部；这里从对外发布版本开始。
 
+## 1.7.1 — 2026-12-27：适配 DSH 0.4
+
+- `engines.dsh` 上限从 `<0.4.0` 放宽到 `<0.5.0-0`：0.4.0-rc.1 因预发布排在 0.4.0 之前而恰好通过，但 0.4.0 正式版会被判 `incompatible-version`。
+- 对照 DSH 0.4.0-alpha.1/2/3 升级指南核对：客户端只用 `workspaces.list` 快照与 `WorkspaceView.path`（两者仍在）；功能代码零改动。
+- 验证：`npm test` **169/169**。
+
 ## 1.7.0 — 2026-12-26：按工作区配置按钮（issue #3）
 
 - **按钮的 `workspaces` 字段**：工作区目录路径数组，空 / 省略 = 所有工作区；非空 = 只在列出的工作区显示。路径键统一归一（反斜杠→正斜杠、去尾斜杠、Windows 盘符 / UNC 转小写）。宿主 `normalizeButton` / `validateConfig` / `loadConfig` / `saveConfig` 与 `dsh_button` 工具（`add` / `save` / `list`）都保留并校验这个字段。

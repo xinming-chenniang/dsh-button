@@ -1,59 +1,19 @@
 name: publish
 
-# 发版流程：在 GitHub 建 Release（tag vX.Y.Z）时触发 —— 校验 tag 与 package.json 版本一致 → 跑测试 → npm publish --provenance。
-# 鉴权（二选一，在仓库配好其一即可，不会误发）：
-#  A) 推荐：npmjs.com 该包 Settings → Trusted Publisher 选 GitHub Actions，仓库 xinming-chenniang/dsh-button、工作流文件名 publish.yml（无需长期 token）；
-#  B) 在仓库 Secrets 加 NPM_TOKEN（npm Automation token，绕过 2FA；带 2FA 的 token 会 EOTP，不能用于 CI 直接发布）。
+# 发版：建 Release（tag vX.Y.Z）触发；流程在 xinming-chenniang/dsh-plugin-workflows/.github/workflows/publish.yml。
+# 鉴权二选一：npmjs 包页面配 Trusted Publisher（仓库 xinming-chenniang/dsh-button、workflow 文件名 publish.yml），
+# 或仓库 Secret NPM_TOKEN（Automation token；带 2FA 的 token 会 EOTP）。
 on:
   release:
     types: [created]
 
 permissions:
   contents: read
-  id-token: write # Trusted Publisher / provenance 必需
-
-concurrency:
-  group: publish-${{ github.ref }}
-  cancel-in-progress: false
+  id-token: write
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          registry-url: https://registry.npmjs.org
-      - name: 版本号与 tag 一致
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          node -e 'const v=require("./package.json").version; const t=process.env.TAG.replace(/^v/,""); if(v!==t){console.error("package.json 版本 "+v+" 与 tag "+process.env.TAG+" 不一致"); process.exit(1)} console.log("version "+v+" == tag "+process.env.TAG)'
-      - name: 测试
-        run: npm test
-      - name: 打包清单（dry-run）
-        run: npm pack --dry-run
-      - name: 检查 npm 是否已有该版本
-        id: published
-        shell: bash
-        run: |
-          pkg=$(node -p 'require("./package.json").name')
-          ver=$(node -p 'require("./package.json").version')
-          if npm view "${pkg}@${ver}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "npm 上已有 ${pkg}@${ver}，跳过发布（旧流程手动发过后再建 Release 不会变红）"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: 发布（Trusted Publisher / OIDC）
-        if: env.NPM_TOKEN == '' && steps.published.outputs.exists == 'false'
-        run: npm publish --provenance --access public
-      - name: 发布（NPM_TOKEN）
-        if: env.NPM_TOKEN != '' && steps.published.outputs.exists == 'false'
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    uses: xinming-chenniang/dsh-plugin-workflows/.github/workflows/publish.yml@main
+    with:
+      test-command: 'npm test'
+    secrets: inherit

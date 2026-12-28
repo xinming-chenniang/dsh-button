@@ -6,6 +6,12 @@ name: publish
 on:
   release:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要校验的 tag（如 v1.7.1）；手动触发只跑校验+测试，不发布
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,4 +22,6 @@ jobs:
     uses: xinming-chenniang/dsh-plugin-workflows/.github/workflows/publish.yml@main
     with:
       test-command: 'npm test'
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
     secrets: inherit

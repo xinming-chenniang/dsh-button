@@ -2,6 +2,13 @@
 
 > 按版本记录"改了什么、为什么、怎么验证的"。更早的逐版记录在 README 顶部；这里从对外发布版本开始。
 
+## 1.7.2-test.1 — 2027-01-02：远程访问服务器上的 DSH 也能用（去掉 loopback-only，测试版）
+
+- **问题**：宿主路由 `guard()` 硬性要求 `req.socket.remoteAddress` 是 loopback。远程浏览器直连服务器上的 DSH 时，地址是客户端网卡地址，所有 `/api/dsh-button/buttons` 请求都被 403 挡掉，按钮不出现、也不能保存——也就是「只能本机使用，服务器上面的 dsh 使用不了」。
+- **修法**：去掉 loopback 地址限制。准入仍以 DSH 自己的访问检查为第一道（新宿主 `auth: 'required'`，老宿主 `ctx.connection.requestRejection`）；拿到 Peer 后**只允许 `principal.kind === 'owner'`** 读写按钮配置，非 owner（远程只读 / 共享会话）一律 403；同源与允许方法检查保留为纵深防御。
+- 效果：远程 owner（含经反向代理）通过 DSH 自己的 Host/Origin 与登录检查后即可使用；非 owner 仍不能读写配置。**需要重启 DSH**（宿主半部改动）。
+- 验证：`npm test` **169/169**（原有用例改为断言「远程 owner 200 / 非 owner 403 / 非 owner 本机也 403 / 跨源 403 / PUT 405」；另加老宿主远程请求由 `requestRejection` 放行）。
+
 ## 1.7.1 — 2026-12-27：适配 DSH 0.4
 
 - `engines.dsh` 上限从 `<0.4.0` 放宽到 `<0.5.0-0`：0.4.0-rc.1 因预发布排在 0.4.0 之前而恰好通过，但 0.4.0 正式版会被判 `incompatible-version`。

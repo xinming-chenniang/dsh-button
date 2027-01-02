@@ -390,7 +390,7 @@ test('POST 路由：非法配置 → 400，且不覆盖旧文件（含非法 hid
   })
 })
 
-test('老宿主仍声明 connection：requestRejection 不是可选项，且先于 loopback 判定', async () => {
+test('老宿主仍声明 connection：requestRejection 不是可选项，且先于来源地址判定', async () => {
   const mod = await import('../lib/index.js')
   assert.ok(mod.inject.includes('webServer'))
   assert.ok(mod.inject.includes('connection'), 'inject 缺 connection，老宿主上 cordis 就不会在 apply 前等这个服务，requestRejection 检查会静默失效')
@@ -418,12 +418,16 @@ test('老宿主：路由先过 DSH 访问检查，宿主判 401 / 403 时按它�
   assert.equal(res401.out.status, 401)
   assert.equal(res401.out.payload.code, 'unauthorized')
 
-  // 放行（undefined）后仍走 loopback / 同源 / 方法三道
+  // 放行（undefined）后仍走同源 / 方法两道；来源地址不再限制（远程 owner 由 requestRejection 放行）
   const allowed = buttonsHandler({ legacy: true })
   const ok = fakeRes()
   await allowed(fakeReq({ method: 'GET' }), ok)
   assert.equal(ok.out.status, 200)
   assert.equal(ok.out.payload.ok, true)
+
+  const remoteAllowed = fakeRes()
+  await allowed(fakeReq({ method: 'GET', addr: '192.168.1.9' }), remoteAllowed)
+  assert.equal(remoteAllowed.out.status, 200, '老宿主上远程请求的准入交给 requestRejection，不再按 loopback 拒绝')
 })
 
 test('新宿主（0.2.2-rc.2+）：路由声明 auth: required，准入不再调 requestRejection（否则 400 Bad Request）', async () => {
@@ -443,11 +447,20 @@ test('新宿主（0.2.2-rc.2+）：路由声明 auth: required，准入不再调
   assert.equal(anonymous.out.payload.code, 'unauthorized')
 })
 
-test('路由的安全边界：非 loopback 403 / 跨源 403 / 其它方法 405', async () => {
+test('路由的安全边界：远程 owner 放行 / 非 owner 403 / 跨源 403 / 其它方法 405', async () => {
   const handler = buttonsHandler()
   const remote = fakeRes()
   await handler(fakeReq({ method: 'GET', addr: '192.168.1.9' }), remote)
-  assert.equal(remote.out.status, 403)
+  assert.equal(remote.out.status, 200, '远程访问服务器 DSH 的 owner 应当能读写配置，不再被 loopback-only 挡掉')
+
+  const viewer = fakeRes()
+  await handler(fakeReq({ method: 'GET', addr: '192.168.1.9' }), viewer, { principal: { kind: 'viewer' } })
+  assert.equal(viewer.out.status, 403)
+  assert.equal(viewer.out.payload.code, 'forbidden')
+
+  const localViewer = fakeRes()
+  await handler(fakeReq({ method: 'GET' }), localViewer, { principal: { kind: 'viewer' } })
+  assert.equal(localViewer.out.status, 403, '非 owner 即便在本机回环也拿不到按钮配置')
 
   const cross = fakeRes()
   await handler(fakeReq({ method: 'GET', origin: 'https://evil.example' }), cross)

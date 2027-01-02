@@ -393,7 +393,7 @@ C:\Users\<你>\.dsh\dsh-button\buttons.json
 ## 限制
 
 - 只处理文字：不执行命令、不读文件、不改 git，也不碰凭据。
-- 宿主路由 `/api/dsh-button/buttons` 先过 DSH 自己的访问检查（Host/Origin 栅栏 + 浏览器登录凭证），再叠 loopback 与同源两道：浏览器里打开的网页即使能连到 `127.0.0.1`，也调不动它。检查的入口随宿主版本：**0.2.2-rc.2 起**用路由声明的 `auth: 'required'`（通过的会话以 handler 第三个参数 `peer` 交进来），更老的宿主仍问 `ctx.connection.requestRejection`。
+- 宿主路由 `/api/dsh-button/buttons` 先过 DSH 自己的访问检查（Host/Origin 栅栏 + 浏览器登录凭证），再叠同源与允许方法两道：浏览器里打开的网页即使能连到宿主，也调不动它。检查的入口随宿主版本：**0.2.2-rc.2 起**用路由声明的 `auth: 'required'`（通过的会话以 handler 第三个参数 `peer` 交进来），更老的宿主仍问 `ctx.connection.requestRejection`。**只允许 owner 的 Peer 读写按钮配置**（远程只读会话等非 owner 返回 403）；不再要求请求来自 loopback，所以远程访问服务器上的 DSH 也能用按钮（仍需先通过 DSH 自己的 Host/Origin 与登录检查）。
 - 来源（上一条 / 草稿 / 选区）只读不写：读不到内容时按钮不动作，提示「没有可用的内容」，不把空消息塞进会话。
 - 来源读取依赖宿主公开面（`eventSource` / `draftSnapshot` / `caretSpan`）；宿主太旧、这些面缺失时同样按「没有可用的内容」降级，不会报错。
 - 「上一条我发的」只取纯文本；附件、图片、引用不会随按钮复制。

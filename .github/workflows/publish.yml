@@ -3,9 +3,10 @@ name: publish
 # 发版：建 Release（tag vX.Y.Z）触发；流程在 xinming-chenniang/dsh-plugin-workflows/.github/workflows/publish.yml。
 # 鉴权二选一：npmjs 包页面配 Trusted Publisher（仓库 xinming-chenniang/dsh-button、workflow 文件名 publish.yml），
 # 或仓库 Secret NPM_TOKEN（Automation token；带 2FA 的 token 会 EOTP）。
+# 必须监听 published：gh release create 发布非草稿 Release 的 action 是 published，created 不触发（2027-01-02 实测）。
 on:
   release:
-    types: [created]
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
